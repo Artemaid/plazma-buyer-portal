@@ -1,11 +1,14 @@
 export type ItemStatus = 'matched' | 'pending';
-export type PaymentStatus = 'unpaid' | 'paid';
+export type PaymentStatus = 'unpaid' | 'paid' | 'partial_paid';
 export type ProcessingStatus =
   | 'received'
   | 'matching'
   | 'ready_for_approval'
   | 'in_delivery'
   | 'completed';
+export type DemoScenario = ProcessingStatus | 'partial_paid';
+export type ShipmentWaveKey = 'all' | '2-3' | '5-7' | 'pending';
+export type ItemSort = 'number' | 'price_desc' | 'shipping';
 
 export interface Payer {
   name: string;
@@ -52,7 +55,9 @@ export interface Order {
 }
 
 export interface StatusView {
-  id: ProcessingStatus;
+  id: DemoScenario;
+  processingStatus: ProcessingStatus;
+  stepPosition: number;
   label: string;
   shortLabel: string;
   description: string;
@@ -63,9 +68,11 @@ export interface StatusView {
   actionTone: 'quiet' | 'primary' | 'success';
   invoiceAvailable: boolean;
   isDemoEstimate: boolean;
+  railNote: string;
 }
 
 export interface ShipmentWave {
+  key: Exclude<ShipmentWaveKey, 'all'>;
   label: string;
   detail: string;
   count: number;

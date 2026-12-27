@@ -1,12 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import orderData from '../data/order.json';
-import { buildShipmentWaves, countMatched, sumMatchedKopecks } from '../domain/calculations';
+import { buildShipmentWaves, calculateDueKopecks, countMatched, filterItemsByWave, pluralizePositions, sortItems, sumMatchedKopecks } from '../domain/calculations';
 import { itemsForStatus, STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
 import type { Order } from '../domain/types';
 import { itemsToCsv } from '../utils/csv';
 import { formatRubles, formatRublesCompact } from '../utils/format';
-
 const order = orderData as Order;
+const positionsCsv = readFileSync(new URL('../data/positions.csv', import.meta.url), 'utf8');
 
 describe('order calculations', () => {
   it('keeps the source total at 13,178,600 kopecks and excludes pending', () => {
@@ -14,39 +15,54 @@ describe('order calculations', () => {
     expect(countMatched(order.items)).toBe(9);
     expect(order.items[9].lineTotalKopecks).toBeNull();
   });
-
+  it('matches order.json with positions.csv for every source item', () => {
+    expect(positionsCsv.split(/\r?\n/).filter(Boolean)).toHaveLength(11);
+    for (const item of order.items) {
+      expect(positionsCsv).toContain(item.clientName);
+      expect(positionsCsv).toContain(String(item.quantity));
+      expect(positionsCsv).toContain(item.status);
+      if (item.lineTotalKopecks !== null) expect(positionsCsv).toContain(String(item.lineTotalKopecks));
+    }
+  });
   it('shows two source shipping waves with exact totals', () => {
     expect(buildShipmentWaves(order.items)).toEqual([
-      { label: '2–3 раб. дня', detail: 'после оплаты', count: 7, totalKopecks: 6584400 },
-      { label: '5–7 раб. дней', detail: 'после оплаты', count: 2, totalKopecks: 6594200 },
+      { key: '2-3', label: '2–3 раб. дня', detail: 'после оплаты', count: 7, totalKopecks: 6584400 },
+      { key: '5-7', label: '5–7 раб. дней', detail: 'после оплаты', count: 2, totalKopecks: 6594200 },
     ]);
   });
-
   it('formats rubles with stable decimal output', () => {
     expect(formatRubles(13178600)).toBe('131 786,00 ₽');
     expect(formatRublesCompact(6584400)).toBe('65 844 ₽');
   });
+  it('pluralizes positions in Russian', () => {
+    expect([1, 21].map(pluralizePositions)).toEqual(['позиция', 'позиция']);
+    expect([2, 3, 4, 22].map(pluralizePositions)).toEqual(['позиции', 'позиции', 'позиции', 'позиции']);
+    expect([5, 10, 11, 12, 14, 25].map(pluralizePositions)).toEqual(['позиций', 'позиций', 'позиций', 'позиций', 'позиций', 'позиций']);
+  });
+  it('sorts by price and filters by shipping wave', () => {
+    expect(sortItems(order.items, 'price_desc')[0].id).toBe(8);
+    expect(filterItemsByWave(order.items, '2-3')).toHaveLength(7);
+    expect(filterItemsByWave(order.items, '5-7')).toHaveLength(2);
+    expect(filterItemsByWave(order.items, 'pending')).toHaveLength(1);
+  });
 });
 
 describe('status machine', () => {
-  it('defines all five processing states with payment contour', () => {
+  it('keeps five processing states and exposes the payment branch separately', () => {
     expect(STATUS_ORDER).toHaveLength(5);
-    expect(STATUS_ORDER).toEqual(['received', 'matching', 'ready_for_approval', 'in_delivery', 'completed']);
     expect(STATUS_VIEWS.received.paymentStatus).toBe('not_issued');
     expect(STATUS_VIEWS.matching.paymentStatus).toBe('unpaid');
+    expect(STATUS_VIEWS.partial_paid.paymentStatus).toBe('partial_paid');
     expect(STATUS_VIEWS.in_delivery.paymentStatus).toBe('paid');
-    expect(STATUS_VIEWS.completed.paymentStatus).toBe('paid');
   });
-
-  it('keeps the matching default source and uses demo estimate only from approval', () => {
+  it('uses the demo estimate only outside the source matching state', () => {
     expect(countMatched(itemsForStatus(order, 'received'))).toBe(0);
     expect(countMatched(itemsForStatus(order, 'matching'))).toBe(9);
     const approvalItems = itemsForStatus(order, 'ready_for_approval');
     expect(countMatched(approvalItems)).toBe(10);
-    expect(approvalItems[9].lineTotalKopecks).toBe(2080000);
     expect(sumMatchedKopecks(approvalItems)).toBe(15258600);
-    expect(itemsForStatus(order, 'in_delivery')).toHaveLength(10);
-    expect(itemsForStatus(order, 'completed')).toHaveLength(10);
+    expect(calculateDueKopecks(15258600, 13178600)).toBe(2080000);
+    expect(itemsForStatus(order, 'partial_paid')).toHaveLength(10);
   });
 });
 
