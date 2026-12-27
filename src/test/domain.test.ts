@@ -124,5 +124,29 @@ describe('executive brief', () => {
     expect(brief).toContain('65 942,00 ₽ (50% текущего итога)');
     expect(brief).toContain('48 700,00 ₽ (37% текущего итога)');
     expect(brief).toContain('позиция №10');
+
+    const deliveryItems = itemsForStatus(order, 'in_delivery');
+    const deliveryBrief = buildExecutiveBrief({
+      order,
+      status: 'in_delivery',
+      statusLabel: STATUS_VIEWS.in_delivery.label,
+      items: deliveryItems,
+      totalKopecks: sumMatchedKopecks(deliveryItems),
+      matchedCount: countMatched(deliveryItems),
+      waves: buildShipmentWaves(deliveryItems),
+    });
+    expect(deliveryBrief).toContain('контролировать волны 2-3 и 5-7 рабочих дней');
+
+    const completedItems = itemsForStatus(order, 'completed');
+    const completedBrief = buildExecutiveBrief({
+      order,
+      status: 'completed',
+      statusLabel: STATUS_VIEWS.completed.label,
+      items: completedItems,
+      totalKopecks: sumMatchedKopecks(completedItems),
+      matchedCount: countMatched(completedItems),
+      waves: buildShipmentWaves(completedItems),
+    });
+    expect(completedBrief).toContain('проверить закрывающие документы');
   });
 });

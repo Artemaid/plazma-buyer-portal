@@ -41,6 +41,14 @@ export function buildExecutiveBrief({
   const riskLine = pendingItem
     ? `Риск: позиция №${pendingItem.id} «${pendingItem.clientName}» (${pendingItem.quantity} ${pendingItem.unit}) ещё не подобрана. Перед частичной отгрузкой подтвердить совместимость переходника DN160/DN110.`
     : 'Риск: все позиции подобраны. Можно переходить к сверке счёта и согласованию оплаты.';
+  const nextStep =
+    status === 'in_delivery'
+      ? 'Следующий шаг: контролировать волны 2-3 и 5-7 рабочих дней до получения заказа.'
+      : status === 'completed'
+        ? 'Следующий шаг: проверить закрывающие документы и закрыть заявку.'
+        : pendingItem
+          ? 'Следующий шаг: получить срок подбора и не закрывать заявку до проверки стыка.'
+          : 'Следующий шаг: сверить счёт v2 и согласовать оплату.';
 
   return [
     `Заявка №${order.number} · ${statusLabel}`,
@@ -52,8 +60,6 @@ export function buildExecutiveBrief({
       ? `Концентрация: позиции DN160 составляют ${plainRubles(dn160TotalKopecks)} (${sharePercent(dn160TotalKopecks, totalKopecks)}% текущего итога).`
       : 'Концентрация: позиции DN160 пока не оценены.',
     riskLine,
-    pendingItem
-      ? 'Следующий шаг: получить срок подбора и не закрывать заявку до проверки стыка.'
-      : 'Следующий шаг: сверить счёт v2 и согласовать оплату.',
+    nextStep,
   ].join('\n');
 }
