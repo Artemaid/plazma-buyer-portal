@@ -1,5 +1,11 @@
 # AverDoc buyer portal
 
+[![CI](https://github.com/Artemaid/plazma-buyer-portal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Artemaid/plazma-buyer-portal/actions/workflows/ci.yml) [![Deploy to GitHub Pages](https://github.com/Artemaid/plazma-buyer-portal/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Artemaid/plazma-buyer-portal/actions/workflows/deploy.yml)
+
+| Desktop 1440 px                                                                | Mobile 390 px                                                                |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| <img src="docs/desktop.png" alt="AverDoc buyer portal on desktop" width="720"> | <img src="docs/mobile.png" alt="AverDoc buyer portal on mobile" width="390"> |
+
 Учебный кабинет покупателя для заявки №853933. Прототип показывает, как снабженец видит частично подобранную заявку, предварительный счёт и следующий шаг.
 
 ## Демо
@@ -15,6 +21,8 @@
 npm install
 npm run dev
 npm test
+npm run test:server
+npm run test:e2e
 npm run format:check
 npm run build
 npm run preview
@@ -43,6 +51,19 @@ npm run start:server
 ```bash
 docker compose up --build
 ```
+
+## Проверка v4
+
+Playwright smoke поднимает production-сборку и проверяет основной deep-link, сценарий доплаты, сверку счёта, печатный счёт v2, исходный PDF и отсутствие ошибок в консоли.
+
+```bash
+npm run test:e2e
+```
+
+Для ручной проверки сценарии можно открыть напрямую:
+
+- `/?scenario=partial_paid&wave=2-3` для доплаты по 10-й позиции
+- `/?scenario=ready_for_approval` для полного счёта v2 на 10 позиций
 
 Для CI добавлен отдельный workflow. Он проверяет форматирование, тесты фронтенда и API, обе сборки и Docker-образ. Workflow GitHub Pages по-прежнему публикует только `main`.
 

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:server": "vitest run server/test",
+    "test:e2e": "playwright test",
     "start:server": "node server/dist/server/src/server.js",
     "test:watch": "vitest",
     "format": "prettier --write .",
@@ -25,6 +26,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

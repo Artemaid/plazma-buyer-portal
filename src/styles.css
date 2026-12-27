@@ -1174,6 +1174,23 @@ h2 {
 .sku-button:hover {
   background: var(--accent-soft);
 }
+.manager-copy-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 8px;
+  padding: 3px 5px;
+  text-align: left;
+}
+.manager-copy-button:hover {
+  background: var(--accent-soft);
+}
 .item-price strong {
   display: block;
   font-size: 12px;
@@ -1389,6 +1406,10 @@ h2 {
 }
 .reconciliation-summary .is-different strong {
   color: var(--amber);
+}
+.v2-invoice-button {
+  margin-top: 14px;
+  width: 100%;
 }
 .reconciliation-table-wrap {
   margin-top: 14px;

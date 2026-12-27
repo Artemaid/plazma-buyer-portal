@@ -24,6 +24,7 @@ function matchLabel(item: OrderItem): string {
 }
 interface ItemListProps {
   items: OrderItem[];
+  orderNumber: string;
   activeWave: ShipmentWaveKey;
   resetSignal: number;
   onPendingRef: (element: HTMLDivElement | null) => void;
@@ -32,20 +33,30 @@ interface ItemListProps {
 
 function ItemRow({
   item,
+  orderNumber,
   onPendingRef,
   onCopied,
 }: {
   item: OrderItem;
+  orderNumber: string;
   onPendingRef: (element: HTMLDivElement | null) => void;
   onCopied: (label: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copiedRequest, setCopiedRequest] = useState(false);
   const pending = item.status === 'pending';
   async function copySku() {
     if (!item.supplierSku || !(await copyToClipboard(item.supplierSku))) return;
     setCopied(true);
     onCopied(`Артикул ${item.supplierSku}`);
     window.setTimeout(() => setCopied(false), 1800);
+  }
+  async function copyManagerRequest() {
+    const request = `Заявка №${orderNumber}: подскажите, пожалуйста, ориентировочный срок подбора по позиции №${item.id} «${item.clientName}» (${item.quantity} ${item.unit}).`;
+    if (!(await copyToClipboard(request))) return;
+    setCopiedRequest(true);
+    onCopied('Запрос менеджеру');
+    window.setTimeout(() => setCopiedRequest(false), 1800);
   }
   return (
     <div
@@ -70,7 +81,13 @@ function ItemRow({
         </span>
         <span className="item-label">Предложение поставщика</span>
         {pending ? (
-          <strong className="pending-text">Ожидает подбора</strong>
+          <>
+            <strong className="pending-text">Ожидает подбора</strong>
+            <button type="button" className="manager-copy-button" onClick={copyManagerRequest}>
+              <Clipboard size={13} aria-hidden="true" />{' '}
+              {copiedRequest ? 'Скопировано ✓' : 'Скопировать запрос менеджеру'}
+            </button>
+          </>
         ) : (
           <>
             <span className="offer-type">
@@ -117,6 +134,7 @@ function ItemRow({
 
 export function ItemList({
   items,
+  orderNumber,
   activeWave,
   resetSignal,
   onPendingRef,
@@ -222,6 +240,7 @@ export function ItemList({
             <ItemRow
               key={item.id}
               item={item}
+              orderNumber={orderNumber}
               onPendingRef={item.status === 'pending' ? onPendingRef : () => undefined}
               onCopied={onCopied}
             />

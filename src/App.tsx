@@ -13,22 +13,37 @@ import { SummaryPanel } from './components/SummaryPanel';
 import { approveLiveOrder, loadLiveOrder, type ApiMode } from './api/client';
 import { buildShipmentWaves, countMatched, sumMatchedKopecks } from './domain/calculations';
 import type { OrderEvent } from './domain/events';
-import { itemsForStatus, STATUS_VIEWS } from './domain/statusMachine';
+import { DEMO_SCENARIOS, itemsForStatus, STATUS_VIEWS } from './domain/statusMachine';
 import type { DemoScenario, Order, ShipmentWaveKey } from './domain/types';
 import { copyToClipboard } from './utils/clipboard';
 import { downloadText } from './utils/csv';
 import { itemsToCsv } from './utils/csv';
 import { formatRubles } from './utils/format';
+import { openInvoiceV2PrintWindow } from './utils/invoiceV2';
 
 const staticOrder = orderData as Order;
 type PreviewTab = 'pdf' | 'reconciliation';
 
+const SHIPMENT_WAVES: ShipmentWaveKey[] = ['all', '2-3', '5-7', 'pending'];
+
+function readDemoQuery(): { status: DemoScenario; wave: ShipmentWaveKey } {
+  if (typeof window === 'undefined') return { status: 'matching', wave: 'all' };
+  const params = new URLSearchParams(window.location.search);
+  const requestedStatus = params.get('scenario') as DemoScenario | null;
+  const requestedWave = params.get('wave') as ShipmentWaveKey | null;
+  return {
+    status:
+      requestedStatus && DEMO_SCENARIOS.includes(requestedStatus) ? requestedStatus : 'matching',
+    wave: requestedWave && SHIPMENT_WAVES.includes(requestedWave) ? requestedWave : 'all',
+  };
+}
+
 function App() {
-  const [status, setStatus] = useState<DemoScenario>('matching');
+  const [status, setStatus] = useState<DemoScenario>(() => readDemoQuery().status);
   const [mapOpen, setMapOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [highlightPending, setHighlightPending] = useState(false);
-  const [activeWave, setActiveWave] = useState<ShipmentWaveKey>('all');
+  const [activeWave, setActiveWave] = useState<ShipmentWaveKey>(() => readDemoQuery().wave);
   const [resetSignal, setResetSignal] = useState(0);
   const [toast, setToast] = useState('');
   const [orderCopied, setOrderCopied] = useState(false);
@@ -68,10 +83,41 @@ function App() {
   }, []);
 
   useEffect(() => {
+    function syncFromLocation() {
+      const next = readDemoQuery();
+      setStatus(next.status);
+      setActiveWave(next.wave);
+      setResetSignal((value) => value + 1);
+    }
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (status !== 'matching') params.set('scenario', status);
+    if (activeWave !== 'all') params.set('wave', activeWave);
+    const search = params.toString();
+    const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) window.history.replaceState(null, '', nextUrl);
+  }, [activeWave, status]);
+
+  useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setMapOpen(false);
         setPreviewOpen(false);
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const isTextField =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'SELECT' ||
+        target?.tagName === 'TEXTAREA';
+      if (event.key === '/' && !isTextField && !target?.isContentEditable) {
+        event.preventDefault();
+        document.getElementById('item-search')?.focus();
       }
     }
     window.addEventListener('keydown', closeOnEscape);
@@ -205,6 +251,7 @@ function App() {
             <div className={highlightPending ? 'pending-highlight' : ''}>
               <ItemList
                 items={items}
+                orderNumber={order.number}
                 activeWave={activeWave}
                 resetSignal={resetSignal}
                 onPendingRef={(element) => {
@@ -306,6 +353,23 @@ function App() {
                 currentItems={items}
                 pdfTotalKopecks={staticOrder.totalKopecks}
                 currentTotalKopecks={totalKopecks}
+                v2Variant={
+                  status === 'partial_paid' || status === 'ready_for_approval' ? status : undefined
+                }
+                onOpenV2={() => {
+                  const opened = openInvoiceV2PrintWindow({
+                    order,
+                    currentItems: items,
+                    pdfTotalKopecks: staticOrder.totalKopecks,
+                    variant: status === 'partial_paid' ? 'partial_paid' : 'ready_for_approval',
+                    originalInvoiceHref: `${import.meta.env.BASE_URL}invoice-demo.pdf`,
+                  });
+                  announce(
+                    opened
+                      ? 'Учебный счёт v2 открыт'
+                      : 'Разрешите всплывающие окна, чтобы открыть счёт v2',
+                  );
+                }}
               />
             )}
           </div>

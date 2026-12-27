@@ -1,5 +1,6 @@
 import type { Invoice, OrderItem } from '../domain/types';
 import { formatRubles } from '../utils/format';
+import type { InvoiceV2Variant } from '../utils/invoiceV2';
 
 interface InvoiceReconciliationProps {
   invoice: Invoice;
@@ -7,6 +8,8 @@ interface InvoiceReconciliationProps {
   currentItems: OrderItem[];
   pdfTotalKopecks: number;
   currentTotalKopecks: number;
+  v2Variant?: InvoiceV2Variant;
+  onOpenV2?: () => void;
 }
 
 function amount(value: number | null): string {
@@ -19,6 +22,8 @@ export function InvoiceReconciliation({
   currentItems,
   pdfTotalKopecks,
   currentTotalKopecks,
+  v2Variant,
+  onOpenV2,
 }: InvoiceReconciliationProps) {
   const pdfById = new Map(pdfItems.map((item) => [item.id, item]));
   const totalDifference = currentTotalKopecks - pdfTotalKopecks;
@@ -44,6 +49,15 @@ export function InvoiceReconciliation({
           <strong>{differenceLabel}</strong>
         </div>
       </div>
+      {v2Variant && onOpenV2 && (
+        <button
+          type="button"
+          className="button button--outline v2-invoice-button"
+          onClick={onOpenV2}
+        >
+          Открыть учебный счёт v2 (печать / PDF)
+        </button>
+      )}
       <div className="reconciliation-table-wrap">
         <table className="reconciliation-table">
           <thead>

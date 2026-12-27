@@ -34,5 +34,11 @@ jobs:
         run: npm run build:server
       - name: Build frontend
         run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright E2E smoke
+        run: npm run test:e2e
+        env:
+          PLAYWRIGHT_BASE_PATH: /plazma-buyer-portal/
       - name: Build Docker image
         run: docker build --tag plazma-buyer-portal:${{ github.sha }} .
