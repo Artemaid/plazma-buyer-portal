@@ -18,6 +18,16 @@ function sendError(response: ServerResponse, status: number, code: string, messa
   sendJson(response, status, { error: code, message });
 }
 
+function corsOriginFor(request: IncomingMessage): string | null {
+  const allowedOrigins = (process.env.CORS_ORIGIN ?? '*')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (allowedOrigins.includes('*')) return '*';
+  const requestOrigin = request.headers.origin;
+  return requestOrigin && allowedOrigins.includes(requestOrigin) ? requestOrigin : null;
+}
+
 async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -87,7 +97,11 @@ export function createApiServer(
   staticRoot = path.resolve(process.cwd(), 'dist'),
 ) {
   return createServer(async (request, response) => {
-    response.setHeader('Access-Control-Allow-Origin', '*');
+    const corsOrigin = corsOriginFor(request);
+    if (corsOrigin) {
+      response.setHeader('Access-Control-Allow-Origin', corsOrigin);
+      response.setHeader('Vary', 'Origin');
+    }
     response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
     if (request.method === 'OPTIONS') {

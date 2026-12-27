@@ -36,6 +36,7 @@ describe('Plazma REST API', () => {
   it('reports health and serves the seeded order', async () => {
     const health = await fetch(`${baseUrl}/health`);
     expect(health.status).toBe(200);
+    expect(health.headers.get('access-control-allow-origin')).toBe('*');
     expect(await health.json()).toMatchObject({ status: 'ok', storage: 'sqlite' });
 
     const response = await fetch(`${baseUrl}/api/orders/853933`);
@@ -83,5 +84,23 @@ describe('Plazma REST API', () => {
     const response = await fetch(`${baseUrl}/api/orders/999999`);
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ error: 'ORDER_NOT_FOUND' });
+  });
+
+  it('supports an explicit CORS allowlist', async () => {
+    const previousOrigin = process.env.CORS_ORIGIN;
+    process.env.CORS_ORIGIN = 'https://trusted.example';
+    try {
+      const allowed = await fetch(`${baseUrl}/health`, {
+        headers: { Origin: 'https://trusted.example' },
+      });
+      const rejected = await fetch(`${baseUrl}/health`, {
+        headers: { Origin: 'https://untrusted.example' },
+      });
+      expect(allowed.headers.get('access-control-allow-origin')).toBe('https://trusted.example');
+      expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      if (previousOrigin === undefined) delete process.env.CORS_ORIGIN;
+      else process.env.CORS_ORIGIN = previousOrigin;
+    }
   });
 });

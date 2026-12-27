@@ -4,6 +4,7 @@ import orderData from './data/order.json';
 import { DemoModeBar } from './components/DemoModeBar';
 import { EventTimeline } from './components/EventTimeline';
 import { ItemList } from './components/ItemList';
+import { InvoiceReconciliation } from './components/InvoiceReconciliation';
 import { PayerCard } from './components/PayerCard';
 import { ShipmentSummary } from './components/ShipmentSummary';
 import { StatusMapModal } from './components/StatusMapModal';
@@ -20,6 +21,7 @@ import { itemsToCsv } from './utils/csv';
 import { formatRubles } from './utils/format';
 
 const staticOrder = orderData as Order;
+type PreviewTab = 'pdf' | 'reconciliation';
 
 function App() {
   const [status, setStatus] = useState<DemoScenario>('matching');
@@ -32,7 +34,9 @@ function App() {
   const [orderCopied, setOrderCopied] = useState(false);
   const [order, setOrder] = useState<Order>(staticOrder);
   const [apiMode, setApiMode] = useState<ApiMode>('Static JSON');
-  const [extraEvents, setExtraEvents] = useState<OrderEvent[]>([]);
+  const [serverEvents, setServerEvents] = useState<OrderEvent[]>([]);
+  const [localEvents, setLocalEvents] = useState<OrderEvent[]>([]);
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('pdf');
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const currentView = STATUS_VIEWS[status];
   const items = useMemo(() => itemsForStatus(order, status), [order, status]);
@@ -46,7 +50,7 @@ function App() {
       if (cancelled || !payload) return;
       setOrder(payload.order);
       setApiMode('Live REST API + SQLite');
-      setExtraEvents(
+      setServerEvents(
         payload.events.map((event) => ({
           label:
             event.eventKey === 'approved'
@@ -90,6 +94,7 @@ function App() {
   }
   function reset() {
     handleStatusChange('matching');
+    setLocalEvents([]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function exportCsv() {
@@ -103,7 +108,7 @@ function App() {
   }
   async function approveMatching() {
     const apiEvent = await approveLiveOrder(order.number, status);
-    setExtraEvents((events) => [
+    setLocalEvents((events) => [
       ...events,
       {
         label: 'Согласование',
@@ -208,7 +213,7 @@ function App() {
                 onCopied={(label) => announce(`Скопировано: ${label}`)}
               />
             </div>
-            <EventTimeline status={status} extraEvents={extraEvents} />
+            <EventTimeline status={status} extraEvents={[...serverEvents, ...localEvents]} />
           </div>
           <div className="workspace-rail">
             <SummaryPanel
@@ -223,7 +228,10 @@ function App() {
               paymentLabel={currentView.paymentLabel}
               invoiceAvailable={currentView.invoiceAvailable}
               onScrollPending={scrollToPending}
-              onPreview={() => setPreviewOpen(true)}
+              onPreview={() => {
+                setPreviewTab('pdf');
+                setPreviewOpen(true);
+              }}
               onCsv={exportCsv}
               onPrint={() => window.print()}
             />
@@ -266,10 +274,40 @@ function App() {
                 <X size={18} />
               </button>
             </div>
-            <iframe
-              title="Предпросмотр учебного PDF-счёта"
-              src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
-            />
+            <div className="invoice-tabs" role="tablist" aria-label="Содержимое окна счёта">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={previewTab === 'pdf'}
+                className={previewTab === 'pdf' ? 'is-active' : ''}
+                onClick={() => setPreviewTab('pdf')}
+              >
+                PDF-счёт
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={previewTab === 'reconciliation'}
+                className={previewTab === 'reconciliation' ? 'is-active' : ''}
+                onClick={() => setPreviewTab('reconciliation')}
+              >
+                Сверка счёта vs спецификация
+              </button>
+            </div>
+            {previewTab === 'pdf' ? (
+              <iframe
+                title="Предпросмотр учебного PDF-счёта"
+                src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
+              />
+            ) : (
+              <InvoiceReconciliation
+                invoice={order.invoice}
+                pdfItems={staticOrder.items.filter((item) => item.status === 'matched')}
+                currentItems={items}
+                pdfTotalKopecks={staticOrder.totalKopecks}
+                currentTotalKopecks={totalKopecks}
+              />
+            )}
           </div>
         </div>
       )}

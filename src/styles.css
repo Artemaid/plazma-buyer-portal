@@ -1330,6 +1330,123 @@ h2 {
   border-radius: 9px;
   margin-top: 16px;
 }
+.invoice-tabs {
+  display: flex;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+  margin-top: 16px;
+  overflow-x: auto;
+}
+.invoice-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 9px 10px 8px;
+  white-space: nowrap;
+}
+.invoice-tabs button:hover,
+.invoice-tabs button.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--accent-deep);
+}
+.reconciliation-panel {
+  min-height: 0;
+  overflow: auto;
+  padding-top: 16px;
+}
+.reconciliation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.reconciliation-summary > div {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  padding: 10px;
+}
+.reconciliation-summary span,
+.reconciliation-summary strong {
+  display: block;
+}
+.reconciliation-summary span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.reconciliation-summary strong {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  margin-top: 5px;
+}
+.reconciliation-summary .is-matched strong {
+  color: var(--success);
+}
+.reconciliation-summary .is-different strong {
+  color: var(--amber);
+}
+.reconciliation-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+.reconciliation-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.reconciliation-table th {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 8px 7px;
+  text-align: left;
+  text-transform: uppercase;
+}
+.reconciliation-table td {
+  border-top: 1px solid var(--line);
+  padding: 9px 7px;
+  vertical-align: top;
+}
+.reconciliation-table td:nth-child(1) {
+  color: var(--muted);
+  font-weight: 700;
+  width: 36px;
+}
+.reconciliation-table td:nth-child(n + 3),
+.reconciliation-table th:nth-child(n + 3) {
+  text-align: right;
+  white-space: nowrap;
+}
+.reconciliation-table td strong,
+.reconciliation-table td small {
+  display: block;
+}
+.reconciliation-table td strong {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.reconciliation-table td small {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 3px;
+}
+.reconciliation-table .is-different {
+  color: var(--amber);
+  font-weight: 700;
+}
+.reconciliation-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 12px;
+}
 .modal__head {
   display: flex;
   align-items: flex-start;
@@ -1640,6 +1757,9 @@ h2 {
   .pdf-modal {
     padding: 17px;
   }
+  .reconciliation-summary {
+    grid-template-columns: 1fr;
+  }
   .modal__foot {
     align-items: flex-start;
     flex-direction: column;
@@ -1657,6 +1777,9 @@ h2 {
 
 @media (min-width: 761px) {
   .item-label {
+    display: none;
+  }
+  .item-price > .item-label {
     display: none;
   }
   .item-price {
