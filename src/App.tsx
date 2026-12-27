@@ -19,6 +19,7 @@ import { copyToClipboard } from './utils/clipboard';
 import { downloadText } from './utils/csv';
 import { itemsToCsv } from './utils/csv';
 import { formatRubles } from './utils/format';
+import { buildExecutiveBrief } from './utils/executiveBrief';
 import { openInvoiceV2PrintWindow } from './utils/invoiceV2';
 
 const staticOrder = orderData as Order;
@@ -145,6 +146,22 @@ function App() {
   }
   function exportCsv() {
     downloadText(itemsToCsv(items), `specification-${order.number}.csv`, 'text/csv;charset=utf-8');
+  }
+  async function copyExecutiveBrief() {
+    const brief = buildExecutiveBrief({
+      order,
+      status,
+      statusLabel: currentView.label,
+      items,
+      totalKopecks,
+      matchedCount,
+      waves,
+    });
+    if (!(await copyToClipboard(brief))) {
+      announce('Не удалось скопировать сводку');
+      return;
+    }
+    announce('Сводка для руководителя скопирована');
   }
   async function copyOrderNumber() {
     if (!(await copyToClipboard(order.number))) return;
@@ -281,6 +298,7 @@ function App() {
               }}
               onCsv={exportCsv}
               onPrint={() => window.print()}
+              onCopyBrief={copyExecutiveBrief}
             />
             <div className="rail-note">
               <strong>Подсказка снабженцу</strong>

@@ -1633,6 +1633,13 @@ h2 {
   .demo-bar__controls > * {
     flex: 1 1 0;
   }
+  .demo-bar__controls > .scenario-pills {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .demo-bar__controls > .button {
+    min-width: 0;
+  }
   .select-wrap select {
     width: 100%;
   }

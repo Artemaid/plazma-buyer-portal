@@ -1,4 +1,4 @@
-import { AlertCircle, Download, FileText, Printer } from 'lucide-react';
+import { AlertCircle, Clipboard, Download, FileText, Printer } from 'lucide-react';
 import type { DemoScenario, Invoice, PaymentStatus } from '../domain/types';
 import { pluralizePositions } from '../domain/calculations';
 import { formatRubles } from '../utils/format';
@@ -18,6 +18,7 @@ interface SummaryPanelProps {
   onPreview: () => void;
   onCsv: () => void;
   onPrint: () => void;
+  onCopyBrief: () => void;
 }
 
 export function SummaryPanel({
@@ -35,6 +36,7 @@ export function SummaryPanel({
   onPreview,
   onCsv,
   onPrint,
+  onCopyBrief,
 }: SummaryPanelProps) {
   const isPending = matchedCount < totalCount;
   const isFullDemo = matchedCount === totalCount && status !== 'received' && status !== 'matching';
@@ -126,6 +128,9 @@ export function SummaryPanel({
       )}
       <div className="summary-panel__divider" />
       <div className="utility-actions">
+        <button type="button" className="utility-button" onClick={onCopyBrief}>
+          <Clipboard size={15} aria-hidden="true" /> Сводка для руководителя / согласования
+        </button>
         <button type="button" className="utility-button" onClick={onCsv}>
           Экспорт спецификации (CSV)
         </button>

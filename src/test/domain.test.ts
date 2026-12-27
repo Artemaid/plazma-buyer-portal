@@ -13,6 +13,7 @@ import {
 import { itemsForStatus, STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
 import type { Order } from '../domain/types';
 import { itemsToCsv } from '../utils/csv';
+import { buildExecutiveBrief } from '../utils/executiveBrief';
 import { formatRubles, formatRublesCompact } from '../utils/format';
 const order = orderData as Order;
 const positionsCsv = readFileSync(new URL('../data/positions.csv', import.meta.url), 'utf8');
@@ -106,5 +107,22 @@ describe('CSV export', () => {
     expect(csv).toContain('Ожидает подбора');
     expect(csv).toContain('На оценке');
     expect(csv.split('\r\n')).toHaveLength(11);
+  });
+});
+
+describe('executive brief', () => {
+  it('uses the current 9/10 logistics and concentration facts', () => {
+    const brief = buildExecutiveBrief({
+      order,
+      status: 'matching',
+      statusLabel: 'Подбор позиций',
+      items: order.items,
+      totalKopecks: sumMatchedKopecks(order.items),
+      matchedCount: countMatched(order.items),
+      waves: buildShipmentWaves(order.items),
+    });
+    expect(brief).toContain('65 942,00 ₽ (50% текущего итога)');
+    expect(brief).toContain('48 700,00 ₽ (37% текущего итога)');
+    expect(brief).toContain('позиция №10');
   });
 });

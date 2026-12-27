@@ -50,7 +50,9 @@ test('buyer portal fullstack showcase smoke', async ({ page, request, baseURL })
 
 test('ready scenario renders the complete invoice v2 and deep links stay reversible', async ({
   page,
+  context,
 }) => {
+  await context.grantPermissions(['clipboard-write'], { origin: 'http://127.0.0.1:4173' });
   await page.goto('./?scenario=ready_for_approval&wave=unknown');
   await expect(page.locator('[data-item-id]')).toHaveCount(10);
   await expect(page.locator('.summary-total')).toContainText('152');
@@ -72,6 +74,9 @@ test('ready scenario renders the complete invoice v2 and deep links stay reversi
   await page.getByRole('button', { name: 'Сбросить 9/10' }).click();
   await expect(page.locator('.summary-caption')).toContainText('9 из 10');
   expect(new URL(page.url()).search).toBe('');
+
+  await page.getByRole('button', { name: 'Сводка для руководителя / согласования' }).click();
+  await expect(page.getByRole('status')).toContainText('Сводка для руководителя скопирована');
 
   await page.locator('#item-search').blur();
   await page.keyboard.press('/');
