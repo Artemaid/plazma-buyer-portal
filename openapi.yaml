@@ -1,0 +1,161 @@
+openapi: 3.0.3
+info:
+  title: AverDoc Buyer Portal API
+  version: 1.0.0
+  description: Minimal REST API for the Plazma buyer portal prototype.
+servers:
+  - url: http://localhost:3001
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, storage]
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: plazma-buyer-portal-api }
+                  storage: { type: string, example: sqlite }
+  /api/orders/{number}:
+    get:
+      summary: Get an order, its positions and event summary
+      parameters:
+        - $ref: '#/components/parameters/OrderNumber'
+      responses:
+        '200':
+          description: Order payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/orders/{number}/events:
+    get:
+      summary: Get the audit trail for an order
+      parameters:
+        - $ref: '#/components/parameters/OrderNumber'
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderNumber, events]
+                properties:
+                  orderNumber: { type: string }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/OrderEvent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/orders/{number}/invoice:
+    get:
+      summary: Download the latest invoice PDF
+      parameters:
+        - $ref: '#/components/parameters/OrderNumber'
+      responses:
+        '200':
+          description: PDF invoice
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/orders/{number}/approve:
+    post:
+      summary: Approve the supplier matching
+      parameters:
+        - $ref: '#/components/parameters/OrderNumber'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actor: { type: string, maxLength: 120, example: buyer }
+                demoStatus: { type: string, enum: [ready_for_approval, partial_paid] }
+      responses:
+        '200':
+          description: Updated order and approval event
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order, event]
+                properties:
+                  order: { $ref: '#/components/schemas/Order' }
+                  event: { $ref: '#/components/schemas/OrderEvent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  parameters:
+    OrderNumber:
+      name: number
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[0-9]+$' }
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }
+    OrderResponse:
+      type: object
+      required: [order, events]
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/OrderEvent' }
+    Order:
+      type: object
+      required: [number, paymentStatus, processedCount, totalCount, totalKopecks, items]
+      properties:
+        number: { type: string, example: '853933' }
+        paymentStatus: { type: string, enum: [unpaid, paid, partial_paid] }
+        processedCount: { type: integer, example: 9 }
+        totalCount: { type: integer, example: 10 }
+        totalKopecks: { type: integer, example: 13178600 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItem' }
+    OrderItem:
+      type: object
+      required: [id, clientName, quantity, unit, status]
+      properties:
+        id: { type: integer }
+        clientName: { type: string }
+        supplierName: { type: string, nullable: true }
+        supplierSku: { type: string, nullable: true }
+        quantity: { type: integer }
+        unit: { type: string }
+        unitPriceKopecks: { type: integer, nullable: true }
+        lineTotalKopecks: { type: integer, nullable: true }
+        shippingEta: { type: string, nullable: true }
+        status: { type: string, enum: [matched, pending] }
+    OrderEvent:
+      type: object
+      required: [id, orderNumber, eventKey, detail, createdAt]
+      properties:
+        id: { type: integer }
+        orderNumber: { type: string }
+        eventKey: { type: string }
+        detail: { type: string }
+        createdAt: { type: string }

@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import orderData from '../data/order.json';
-import { buildShipmentWaves, calculateDueKopecks, countMatched, filterItemsByWave, pluralizePositions, sortItems, sumMatchedKopecks } from '../domain/calculations';
+import {
+  buildShipmentWaves,
+  calculateDueKopecks,
+  countMatched,
+  filterItemsByWave,
+  pluralizePositions,
+  sortItems,
+  sumMatchedKopecks,
+} from '../domain/calculations';
 import { itemsForStatus, STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
 import type { Order } from '../domain/types';
 import { itemsToCsv } from '../utils/csv';
@@ -21,13 +29,26 @@ describe('order calculations', () => {
       expect(positionsCsv).toContain(item.clientName);
       expect(positionsCsv).toContain(String(item.quantity));
       expect(positionsCsv).toContain(item.status);
-      if (item.lineTotalKopecks !== null) expect(positionsCsv).toContain(String(item.lineTotalKopecks));
+      if (item.lineTotalKopecks !== null)
+        expect(positionsCsv).toContain(String(item.lineTotalKopecks));
     }
   });
   it('shows two source shipping waves with exact totals', () => {
     expect(buildShipmentWaves(order.items)).toEqual([
-      { key: '2-3', label: '2–3 раб. дня', detail: 'после оплаты', count: 7, totalKopecks: 6584400 },
-      { key: '5-7', label: '5–7 раб. дней', detail: 'после оплаты', count: 2, totalKopecks: 6594200 },
+      {
+        key: '2-3',
+        label: '2–3 раб. дня',
+        detail: 'после оплаты',
+        count: 7,
+        totalKopecks: 6584400,
+      },
+      {
+        key: '5-7',
+        label: '5–7 раб. дней',
+        detail: 'после оплаты',
+        count: 2,
+        totalKopecks: 6594200,
+      },
     ]);
   });
   it('formats rubles with stable decimal output', () => {
@@ -36,8 +57,20 @@ describe('order calculations', () => {
   });
   it('pluralizes positions in Russian', () => {
     expect([1, 21].map(pluralizePositions)).toEqual(['позиция', 'позиция']);
-    expect([2, 3, 4, 22].map(pluralizePositions)).toEqual(['позиции', 'позиции', 'позиции', 'позиции']);
-    expect([5, 10, 11, 12, 14, 25].map(pluralizePositions)).toEqual(['позиций', 'позиций', 'позиций', 'позиций', 'позиций', 'позиций']);
+    expect([2, 3, 4, 22].map(pluralizePositions)).toEqual([
+      'позиции',
+      'позиции',
+      'позиции',
+      'позиции',
+    ]);
+    expect([5, 10, 11, 12, 14, 25].map(pluralizePositions)).toEqual([
+      'позиций',
+      'позиций',
+      'позиций',
+      'позиций',
+      'позиций',
+      'позиций',
+    ]);
   });
   it('sorts by price and filters by shipping wave', () => {
     expect(sortItems(order.items, 'price_desc')[0].id).toBe(8);

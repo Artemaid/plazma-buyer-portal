@@ -1,10 +1,20 @@
 import { Check, Circle } from 'lucide-react';
 import type { DemoScenario, Order } from '../domain/types';
-import { STATUS_ORDER, STATUS_VIEWS, selectionProgressForStatus, stageProgressForStatus } from '../domain/statusMachine';
+import {
+  STATUS_ORDER,
+  STATUS_VIEWS,
+  selectionProgressForStatus,
+  stageProgressForStatus,
+} from '../domain/statusMachine';
 
-interface StatusOverviewProps { order: Order; status: DemoScenario; onChange: (status: DemoScenario) => void; }
+interface StatusOverviewProps {
+  order: Order;
+  status: DemoScenario;
+  onChange: (status: DemoScenario) => void;
+  onApprove: () => void;
+}
 
-export function StatusOverview({ order, status, onChange }: StatusOverviewProps) {
+export function StatusOverview({ order, status, onChange, onApprove }: StatusOverviewProps) {
   const view = STATUS_VIEWS[status];
   const activeIndex = STATUS_ORDER.indexOf(view.processingStatus);
   const stageProgress = stageProgressForStatus(status);
@@ -13,21 +23,88 @@ export function StatusOverview({ order, status, onChange }: StatusOverviewProps)
   return (
     <section className="status-card" aria-labelledby="status-title">
       <div className="status-card__topline">
-        <div><div className="eyebrow">Процесс заявки</div><h2 id="status-title">{view.label}</h2><p>{view.description}</p></div>
+        <div>
+          <div className="eyebrow">Процесс заявки</div>
+          <h2 id="status-title">{view.label}</h2>
+          <p>{view.description}</p>
+        </div>
         <div className="status-card__metrics">
-          <div className="metric-pill metric-pill--selection"><span className="metric-pill__label">Подобрано</span><strong className="tabular-nums">{view.matchedCount}/{order.totalCount}</strong><span className="metric-mini-track"><span style={{ width: `${selectionProgress}%` }} /></span></div>
-          <div className={`metric-pill metric-pill--${isPaid ? 'success' : view.paymentStatus === 'partial_paid' ? 'amber' : 'neutral'}`}><span className="metric-pill__label">Оплата</span><strong>{view.paymentLabel}</strong></div>
+          <div className="metric-pill metric-pill--selection">
+            <span className="metric-pill__label">Подобрано</span>
+            <strong className="tabular-nums">
+              {view.matchedCount}/{order.totalCount}
+            </strong>
+            <span className="metric-mini-track">
+              <span style={{ width: `${selectionProgress}%` }} />
+            </span>
+          </div>
+          <div
+            className={`metric-pill metric-pill--${isPaid ? 'success' : view.paymentStatus === 'partial_paid' ? 'amber' : 'neutral'}`}
+          >
+            <span className="metric-pill__label">Оплата</span>
+            <strong>{view.paymentLabel}</strong>
+          </div>
         </div>
       </div>
-      <div className="progress-track" aria-label={`Этап обработки ${stageProgress}%`}><span style={{ width: `${stageProgress}%` }} /></div>
+      <div className="progress-track" aria-label={`Этап обработки ${stageProgress}%`}>
+        <span style={{ width: `${stageProgress}%` }} />
+      </div>
       <ol className="status-steps">
         {STATUS_ORDER.map((id, index) => {
-          const reached = index <= activeIndex; const current = id === view.processingStatus;
-          return <li key={id} className={`${reached ? 'is-reached' : ''} ${current ? 'is-current' : ''}`}><button type="button" onClick={() => onChange(id)} aria-current={current ? 'step' : undefined}><span className="status-step__icon">{reached ? <Check size={14} aria-hidden="true" /> : <Circle size={12} aria-hidden="true" />}</span><span className="status-step__text"><b>{STATUS_VIEWS[id].shortLabel}</b><small>{index + 1}</small></span></button></li>;
+          const reached = index <= activeIndex;
+          const current = id === view.processingStatus;
+          return (
+            <li
+              key={id}
+              className={`${reached ? 'is-reached' : ''} ${current ? 'is-current' : ''}`}
+            >
+              <button
+                type="button"
+                onClick={() => onChange(id)}
+                aria-current={current ? 'step' : undefined}
+              >
+                <span className="status-step__icon">
+                  {reached ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Circle size={12} aria-hidden="true" />
+                  )}
+                </span>
+                <span className="status-step__text">
+                  <b>{STATUS_VIEWS[id].shortLabel}</b>
+                  <small>{index + 1}</small>
+                </span>
+              </button>
+            </li>
+          );
         })}
       </ol>
-      <div className={`next-action next-action--${view.actionTone}`}><div><span className="eyebrow">Что дальше</span><strong>{view.actionLabel}</strong></div><span className="next-action__state">{isPaid ? 'Оплата подтверждена' : view.paymentLabel}</span></div>
-      {view.isDemoEstimate && <p className="demo-note"><span aria-hidden="true">i</span> 10-я позиция показана с учебной оценкой только для демонстрации. В исходном заказе она ожидает подбора.</p>}
+      <div className={`next-action next-action--${view.actionTone}`}>
+        <div>
+          <span className="eyebrow">Что дальше</span>
+          <strong>{view.actionLabel}</strong>
+        </div>
+        <div className="next-action__right">
+          <span className="next-action__state">
+            {isPaid ? 'Оплата подтверждена' : view.paymentLabel}
+          </span>
+          {(status === 'ready_for_approval' || status === 'partial_paid') && (
+            <button
+              type="button"
+              className="button button--primary button--compact"
+              onClick={onApprove}
+            >
+              Согласовать подбор
+            </button>
+          )}
+        </div>
+      </div>
+      {view.isDemoEstimate && (
+        <p className="demo-note">
+          <span aria-hidden="true">i</span> 10-я позиция показана с учебной оценкой только для
+          демонстрации. В исходном заказе она ожидает подбора.
+        </p>
+      )}
     </section>
   );
 }

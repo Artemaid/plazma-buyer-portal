@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - '3001:3001'
+    environment:
+      PORT: '3001'
+      DB_PATH: /data/plazma.sqlite
+      STATIC_ROOT: /app/dist
+      INVOICE_PATH: /app/server/data/invoice-demo.pdf
+    volumes:
+      - plazma-data:/data
+
+volumes:
+  plazma-data:

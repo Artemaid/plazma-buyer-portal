@@ -9,7 +9,9 @@ import { ShipmentSummary } from './components/ShipmentSummary';
 import { StatusMapModal } from './components/StatusMapModal';
 import { StatusOverview } from './components/StatusOverview';
 import { SummaryPanel } from './components/SummaryPanel';
+import { approveLiveOrder, loadLiveOrder, type ApiMode } from './api/client';
 import { buildShipmentWaves, countMatched, sumMatchedKopecks } from './domain/calculations';
+import type { OrderEvent } from './domain/events';
 import { itemsForStatus, STATUS_VIEWS } from './domain/statusMachine';
 import type { DemoScenario, Order, ShipmentWaveKey } from './domain/types';
 import { copyToClipboard } from './utils/clipboard';
@@ -17,7 +19,7 @@ import { downloadText } from './utils/csv';
 import { itemsToCsv } from './utils/csv';
 import { formatRubles } from './utils/format';
 
-const order = orderData as Order;
+const staticOrder = orderData as Order;
 
 function App() {
   const [status, setStatus] = useState<DemoScenario>('matching');
@@ -28,40 +30,256 @@ function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [toast, setToast] = useState('');
   const [orderCopied, setOrderCopied] = useState(false);
+  const [order, setOrder] = useState<Order>(staticOrder);
+  const [apiMode, setApiMode] = useState<ApiMode>('Static JSON');
+  const [extraEvents, setExtraEvents] = useState<OrderEvent[]>([]);
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const currentView = STATUS_VIEWS[status];
-  const items = useMemo(() => itemsForStatus(order, status), [status]);
+  const items = useMemo(() => itemsForStatus(order, status), [order, status]);
   const totalKopecks = sumMatchedKopecks(items);
   const matchedCount = countMatched(items);
   const waves = buildShipmentWaves(items);
 
   useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) { if (event.key === 'Escape') { setMapOpen(false); setPreviewOpen(false); } }
+    let cancelled = false;
+    void loadLiveOrder(staticOrder.number).then((payload) => {
+      if (cancelled || !payload) return;
+      setOrder(payload.order);
+      setApiMode('Live REST API + SQLite');
+      setExtraEvents(
+        payload.events.map((event) => ({
+          label:
+            event.eventKey === 'approved'
+              ? 'Согласование'
+              : event.eventKey === 'received'
+                ? 'Этап 1'
+                : 'Этап 2',
+          detail: event.detail,
+        })),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMapOpen(false);
+        setPreviewOpen(false);
+      }
+    }
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, []);
 
-  function announce(message: string) { setToast(message); window.setTimeout(() => setToast(''), 2200); }
-  function handleStatusChange(nextStatus: DemoScenario) { setStatus(nextStatus); setActiveWave('all'); setResetSignal((value) => value + 1); }
-  function scrollToPending() { pendingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setHighlightPending(true); window.setTimeout(() => setHighlightPending(false), 1800); }
-  function reset() { handleStatusChange('matching'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-  function exportCsv() { downloadText(itemsToCsv(items), `specification-${order.number}.csv`, 'text/csv;charset=utf-8'); }
-  async function copyOrderNumber() { if (!(await copyToClipboard(order.number))) return; setOrderCopied(true); announce('Скопировано: номер заявки'); window.setTimeout(() => setOrderCopied(false), 1800); }
+  function announce(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(''), 2200);
+  }
+  function handleStatusChange(nextStatus: DemoScenario) {
+    setStatus(nextStatus);
+    setActiveWave('all');
+    setResetSignal((value) => value + 1);
+  }
+  function scrollToPending() {
+    pendingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightPending(true);
+    window.setTimeout(() => setHighlightPending(false), 1800);
+  }
+  function reset() {
+    handleStatusChange('matching');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function exportCsv() {
+    downloadText(itemsToCsv(items), `specification-${order.number}.csv`, 'text/csv;charset=utf-8');
+  }
+  async function copyOrderNumber() {
+    if (!(await copyToClipboard(order.number))) return;
+    setOrderCopied(true);
+    announce('Скопировано: номер заявки');
+    window.setTimeout(() => setOrderCopied(false), 1800);
+  }
+  async function approveMatching() {
+    const apiEvent = await approveLiveOrder(order.number, status);
+    setExtraEvents((events) => [
+      ...events,
+      {
+        label: 'Согласование',
+        detail: apiEvent?.detail ?? 'Подбор согласован покупателем',
+      },
+    ]);
+    announce('Согласование записано в историю событий');
+  }
 
-  return <div className="app-shell">
-    <header className="app-header"><div className="brand"><span className="brand-mark">A</span><span><b>AverDoc</b><small>кабинет покупателя</small></span></div><div className="header-meta"><span className="secure-label"><ShieldCheck size={15} aria-hidden="true" /> Защищённый просмотр</span><span className="training-chip">Учебный прототип</span></div></header>
-    <main className="page-content">
-      <div className="order-intro"><div><div className="eyebrow">Входящая заявка · B2B-снабжение</div><div className="order-title-row"><h1>Заявка <span className="tabular-nums">№{order.number}</span></h1><button className={`copy-order ${orderCopied ? 'is-copied' : ''}`} type="button" onClick={copyOrderNumber}><Clipboard size={15} aria-hidden="true" /> {orderCopied ? 'Скопировано ✓' : 'Скопировать номер'}</button></div><p className="intro-copy">Снабжение для наружной канализации · {order.totalCount} позиций</p></div><div className="order-status-chip"><span className={`status-dot status-dot--${currentView.actionTone}`} /> {currentView.shortLabel}</div></div>
-      <DemoModeBar status={status} onChange={handleStatusChange} onReset={reset} onOpenMap={() => setMapOpen(true)} />
-      <StatusOverview order={order} status={status} onChange={handleStatusChange} />
-      <div className="print-summary"><div><b>AverDoc · заявка №{order.number}</b><span>{currentView.label}</span></div><strong className="tabular-nums">{status === 'received' ? 'Пока нет суммы' : formatRubles(totalKopecks)}</strong><div><span>Плательщик</span><b>{order.payer.name}</b><span>ИНН {order.payer.inn} · КПП {order.payer.kpp} · {order.payer.address}</span></div></div>
-      <div className="workspace-grid"><div className="workspace-main"><PayerCard payer={order.payer} onCopied={(label) => announce(`Скопировано: ${label}`)} /><ShipmentSummary waves={waves} pendingCount={order.totalCount - matchedCount} activeWave={activeWave} onSelectWave={setActiveWave} /><div className={highlightPending ? 'pending-highlight' : ''}><ItemList items={items} activeWave={activeWave} resetSignal={resetSignal} onPendingRef={(element) => { pendingRef.current = element; }} onCopied={(label) => announce(`Скопировано: ${label}`)} /></div><EventTimeline status={status} /></div><div className="workspace-rail"><SummaryPanel totalKopecks={totalKopecks} matchedCount={matchedCount} totalCount={order.totalCount} sourceTotalKopecks={order.totalKopecks} paidKopecks={order.totalKopecks} invoice={order.invoice} status={status} paymentStatus={currentView.paymentStatus} paymentLabel={currentView.paymentLabel} invoiceAvailable={currentView.invoiceAvailable} onScrollPending={scrollToPending} onPreview={() => setPreviewOpen(true)} onCsv={exportCsv} onPrint={() => window.print()} /><div className="rail-note"><strong>Подсказка снабженцу</strong><p>{currentView.railNote}</p></div></div></div>
-    </main>
-    <footer className="app-footer"><span>Учебные реквизиты и документы · AverDoc prototype</span><span>Все суммы в интерфейсе считаются в целых копейках</span></footer>
-    <StatusMapModal open={mapOpen} onClose={() => setMapOpen(false)} activeStatus={status} />
-    {previewOpen && <div className="modal-backdrop" role="presentation" onMouseDown={() => setPreviewOpen(false)}><div className="pdf-modal" role="dialog" aria-modal="true" aria-label="Предпросмотр PDF-счёта" onMouseDown={(event) => event.stopPropagation()}><div className="modal__head"><div><div className="eyebrow">Предпросмотр</div><h2>Счёт {order.invoice.number}</h2></div><button className="icon-button" type="button" aria-label="Закрыть" onClick={() => setPreviewOpen(false)}><X size={18} /></button></div><iframe title="Предпросмотр учебного PDF-счёта" src={`${import.meta.env.BASE_URL}invoice-demo.pdf`} /></div></div>}
-    {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
-  </div>;
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark">A</span>
+          <span>
+            <b>AverDoc</b>
+            <small>кабинет покупателя</small>
+          </span>
+        </div>
+        <div className="header-meta">
+          <span className="secure-label">
+            <ShieldCheck size={15} aria-hidden="true" /> Защищённый просмотр
+          </span>
+          <span className="training-chip">Учебный прототип</span>
+          <span className="source-chip">Источник: {apiMode}</span>
+        </div>
+      </header>
+      <main className="page-content">
+        <div className="order-intro">
+          <div>
+            <div className="eyebrow">Входящая заявка · B2B-снабжение</div>
+            <div className="order-title-row">
+              <h1>
+                Заявка <span className="tabular-nums">№{order.number}</span>
+              </h1>
+              <button
+                className={`copy-order ${orderCopied ? 'is-copied' : ''}`}
+                type="button"
+                onClick={copyOrderNumber}
+              >
+                <Clipboard size={15} aria-hidden="true" />{' '}
+                {orderCopied ? 'Скопировано ✓' : 'Скопировать номер'}
+              </button>
+            </div>
+            <p className="intro-copy">
+              Снабжение для наружной канализации · {order.totalCount} позиций
+            </p>
+          </div>
+          <div className="order-status-chip">
+            <span className={`status-dot status-dot--${currentView.actionTone}`} />{' '}
+            {currentView.shortLabel}
+          </div>
+        </div>
+        <DemoModeBar
+          status={status}
+          onChange={handleStatusChange}
+          onReset={reset}
+          onOpenMap={() => setMapOpen(true)}
+        />
+        <StatusOverview
+          order={order}
+          status={status}
+          onChange={handleStatusChange}
+          onApprove={approveMatching}
+        />
+        <div className="print-summary">
+          <div>
+            <b>AverDoc · заявка №{order.number}</b>
+            <span>{currentView.label}</span>
+          </div>
+          <strong className="tabular-nums">
+            {status === 'received' ? 'Пока нет суммы' : formatRubles(totalKopecks)}
+          </strong>
+          <div>
+            <span>Плательщик</span>
+            <b>{order.payer.name}</b>
+            <span>
+              ИНН {order.payer.inn} · КПП {order.payer.kpp} · {order.payer.address}
+            </span>
+          </div>
+        </div>
+        <div className="workspace-grid">
+          <div className="workspace-main">
+            <PayerCard
+              payer={order.payer}
+              onCopied={(label) => announce(`Скопировано: ${label}`)}
+            />
+            <ShipmentSummary
+              waves={waves}
+              pendingCount={order.totalCount - matchedCount}
+              activeWave={activeWave}
+              onSelectWave={setActiveWave}
+            />
+            <div className={highlightPending ? 'pending-highlight' : ''}>
+              <ItemList
+                items={items}
+                activeWave={activeWave}
+                resetSignal={resetSignal}
+                onPendingRef={(element) => {
+                  pendingRef.current = element;
+                }}
+                onCopied={(label) => announce(`Скопировано: ${label}`)}
+              />
+            </div>
+            <EventTimeline status={status} extraEvents={extraEvents} />
+          </div>
+          <div className="workspace-rail">
+            <SummaryPanel
+              totalKopecks={totalKopecks}
+              matchedCount={matchedCount}
+              totalCount={order.totalCount}
+              sourceTotalKopecks={order.totalKopecks}
+              paidKopecks={order.totalKopecks}
+              invoice={order.invoice}
+              status={status}
+              paymentStatus={currentView.paymentStatus}
+              paymentLabel={currentView.paymentLabel}
+              invoiceAvailable={currentView.invoiceAvailable}
+              onScrollPending={scrollToPending}
+              onPreview={() => setPreviewOpen(true)}
+              onCsv={exportCsv}
+              onPrint={() => window.print()}
+            />
+            <div className="rail-note">
+              <strong>Подсказка снабженцу</strong>
+              <p>{currentView.railNote}</p>
+            </div>
+          </div>
+        </div>
+      </main>
+      <footer className="app-footer">
+        <span>Учебные реквизиты и документы · AverDoc prototype</span>
+        <span>Все суммы в интерфейсе считаются в целых копейках</span>
+      </footer>
+      <StatusMapModal open={mapOpen} onClose={() => setMapOpen(false)} activeStatus={status} />
+      {previewOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={() => setPreviewOpen(false)}
+        >
+          <div
+            className="pdf-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Предпросмотр PDF-счёта"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal__head">
+              <div>
+                <div className="eyebrow">Предпросмотр</div>
+                <h2>Счёт {order.invoice.number}</h2>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                aria-label="Закрыть"
+                onClick={() => setPreviewOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <iframe
+              title="Предпросмотр учебного PDF-счёта"
+              src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
+            />
+          </div>
+        </div>
+      )}
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default App;

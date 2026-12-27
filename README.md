@@ -15,9 +15,36 @@
 npm install
 npm run dev
 npm test
+npm run format:check
 npm run build
 npm run preview
 ```
+
+## Fullstack режим v3
+
+В репозитории есть минимальный серверный контур на Node.js 22+ и встроенном `node:sqlite`. Сервер поднимает REST API, применяет `server/schema.sql`, идемпотентно загружает учебную заявку и пишет согласование в `order_events`.
+
+```bash
+npm run build:server
+npm run test:server
+npm run start:server
+```
+
+После запуска доступны следующие маршруты
+
+- `GET /health`
+- `GET /api/orders/:number`
+- `GET /api/orders/:number/events`
+- `GET /api/orders/:number/invoice`
+- `POST /api/orders/:number/approve`
+
+Контракт находится в `openapi.yaml`. Клиент сначала проверяет `/health`. При доступном сервере в шапке показывается `Live REST API + SQLite`, иначе приложение без задержки возвращается к `src/data/order.json` и показывает `Static JSON`. В Docker API также раздаёт собранный `dist`, поэтому весь стек работает на одном порту.
+
+```bash
+docker compose up --build
+```
+
+Для CI добавлен отдельный workflow. Он проверяет форматирование, тесты фронтенда и API, обе сборки и Docker-образ. Workflow GitHub Pages по-прежнему публикует только `main`.
 
 Для публикации на GitHub Pages нужен Node.js 22+ и авторизованный GitHub CLI.
 
@@ -44,6 +71,37 @@ React и TypeScript подходят для интерактивного про�
 6. **Оплачено 9/10 · требуется доплата**. Предварительный счёт v1 на 131 786 ₽ уже оплачен. После подбора десятой позиции показываются итог 152 586 ₽ и доплата 20 800 ₽ по счёту v2.
 
 Частичный подбор остаётся валидным состоянием. Неподобранная позиция не попадает в сумму и не получает цену 0 ₽. Если после оплаты появляется новая позиция или меняется цена, production-система должна создать новую версию счёта и отразить доплату отдельным событием, сохранив предыдущий PDF и историю согласования.
+
+```mermaid
+flowchart LR
+  received[Заявка принята] --> matching[Подбор позиций]
+  matching --> ready[Готово к согласованию]
+  matching --> partial[Оплата 9/10]
+  partial --> topup[Доплата v2]
+  ready --> delivery[Оплата и отгрузка]
+  topup --> delivery
+  delivery --> completed[Выполнена]
+```
+
+```mermaid
+flowchart TB
+  browser[React + TypeScript] --> adapter[API adapter]
+  adapter -->|health ok| rest[Node REST API]
+  adapter -->|fallback| json[src/data/order.json]
+  rest --> sqlite[(SQLite)]
+  rest --> pdf[Учебный PDF]
+  ci[GitHub Actions] --> tests[Tests + build + Docker build]
+  tests --> pages[GitHub Pages static deploy]
+```
+
+## Безопасность (ИБ)
+
+- Для production вход выполняется по подписанной ссылке с коротким TTL или через RBAC-сессию.
+- Сервер ищет заказ по номеру из разрешённого контекста и не принимает произвольный `order_id`, что снижает риск IDOR.
+- SQL-запросы параметризованы через `node:sqlite` prepared statements.
+- Переход согласования проверяется сервером. Неподходящее состояние получает `409`.
+- Runtime Docker работает от non-root пользователя и имеет `HEALTHCHECK`.
+- Секреты и реальные реквизиты в репозитории отсутствуют. Все данные и PDF помечены как учебные.
 
 ## Production-архитектура бэкенда
 

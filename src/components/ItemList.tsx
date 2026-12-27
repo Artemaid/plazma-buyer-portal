@@ -6,37 +6,230 @@ import { copyToClipboard } from '../utils/clipboard';
 import { formatRubles } from '../utils/format';
 
 type Filter = 'all' | 'matched' | 'pending';
-interface ItemListProps { items: OrderItem[]; activeWave: ShipmentWaveKey; resetSignal: number; onPendingRef: (element: HTMLDivElement | null) => void; onCopied: (label: string) => void; }
 
-function ItemRow({ item, onPendingRef, onCopied }: { item: OrderItem; onPendingRef: (element: HTMLDivElement | null) => void; onCopied: (label: string) => void }) {
-  const [copied, setCopied] = useState(false); const pending = item.status === 'pending';
-  async function copySku() { if (!item.supplierSku || !(await copyToClipboard(item.supplierSku))) return; setCopied(true); onCopied(`Артикул ${item.supplierSku}`); window.setTimeout(() => setCopied(false), 1800); }
-  return <div ref={pending ? onPendingRef : undefined} className={`item-row ${pending ? 'item-row--pending' : ''}`} data-item-id={item.id}>
-    <div className="item-index"><span>{String(item.id).padStart(2, '0')}</span><i className={pending ? 'dot dot--pending' : 'dot dot--matched'} /></div>
-    <div className="item-request"><span className="item-label">Ваш запрос</span><strong>{item.clientName}</strong><span className="item-quantity tabular-nums">{item.quantity} {item.unit}</span></div>
-    <div className="item-offer"><span className="match-arrow" aria-hidden="true">→</span><span className="item-label">Предложение поставщика</span>{pending ? <strong className="pending-text">Ожидает подбора</strong> : <><span className="offer-type">{item.supplierName?.includes('демо') ? 'Учебная оценка' : 'Точный подбор'}</span><strong>{item.supplierName}</strong></>}{item.supplierSku && <button className="sku-button" type="button" onClick={copySku} title="Скопировать артикул"><Clipboard size={13} aria-hidden="true" /> {item.supplierSku} {copied && <Check size={12} aria-hidden="true" />}</button>}</div>
-    <div className="item-price"><span className="item-label">Стоимость</span>{pending ? <strong className="pending-text">На оценке</strong> : <><strong className="tabular-nums">{formatRubles(item.lineTotalKopecks ?? 0)}</strong><span className="tabular-nums">{item.quantity} {item.unit} × {formatRubles(item.unitPriceKopecks ?? 0)}</span></>}</div>
-    <div className="item-shipping"><span className="item-label">Отгрузка</span><span className={pending ? 'pending-text' : ''}><Timer size={14} aria-hidden="true" /> {pending ? 'Уточняется после подбора' : item.shippingEta?.replace(' после оплаты', '')}</span></div>
-  </div>;
+const MATCH_LABELS: Record<number, string> = {
+  1: 'Бренд Sinikon · стенка 3,2 мм',
+  2: 'Уточнена длина · 2 000 мм',
+  3: 'Уточнён угол · 45°',
+  4: 'Уточнён угол · 87°',
+  5: 'Уточнён угол · 45°',
+  6: 'Уточнён тип соединения',
+  7: 'Уточнена заглушка · DN110',
+  8: 'Уточнена длина · 3 000 мм',
+  9: 'Уточнён тип клапана',
+};
+
+function matchLabel(item: OrderItem): string {
+  return MATCH_LABELS[item.id] ?? 'Уточнено соответствие запроса';
+}
+interface ItemListProps {
+  items: OrderItem[];
+  activeWave: ShipmentWaveKey;
+  resetSignal: number;
+  onPendingRef: (element: HTMLDivElement | null) => void;
+  onCopied: (label: string) => void;
 }
 
-export function ItemList({ items, activeWave, resetSignal, onPendingRef, onCopied }: ItemListProps) {
-  const [filter, setFilter] = useState<Filter>('all'); const [query, setQuery] = useState(''); const [sort, setSort] = useState<ItemSort>('number');
-  useEffect(() => { setFilter('all'); setQuery(''); setSort('number'); }, [resetSignal]);
-  const counts = { all: items.length, matched: items.filter((item) => item.status === 'matched').length, pending: items.filter((item) => item.status === 'pending').length };
+function ItemRow({
+  item,
+  onPendingRef,
+  onCopied,
+}: {
+  item: OrderItem;
+  onPendingRef: (element: HTMLDivElement | null) => void;
+  onCopied: (label: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const pending = item.status === 'pending';
+  async function copySku() {
+    if (!item.supplierSku || !(await copyToClipboard(item.supplierSku))) return;
+    setCopied(true);
+    onCopied(`Артикул ${item.supplierSku}`);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+  return (
+    <div
+      ref={pending ? onPendingRef : undefined}
+      className={`item-row ${pending ? 'item-row--pending' : ''}`}
+      data-item-id={item.id}
+    >
+      <div className="item-index">
+        <span>{String(item.id).padStart(2, '0')}</span>
+        <i className={pending ? 'dot dot--pending' : 'dot dot--matched'} />
+      </div>
+      <div className="item-request">
+        <span className="item-label">Ваш запрос</span>
+        <strong>{item.clientName}</strong>
+        <span className="item-quantity tabular-nums">
+          {item.quantity} {item.unit}
+        </span>
+      </div>
+      <div className="item-offer">
+        <span className="match-arrow" aria-hidden="true">
+          →
+        </span>
+        <span className="item-label">Предложение поставщика</span>
+        {pending ? (
+          <strong className="pending-text">Ожидает подбора</strong>
+        ) : (
+          <>
+            <span className="offer-type">
+              {item.supplierName?.includes('демо') ? 'Учебная оценка' : matchLabel(item)}
+            </span>
+            <strong>{item.supplierName}</strong>
+          </>
+        )}
+        {item.supplierSku && (
+          <button
+            className="sku-button"
+            type="button"
+            onClick={copySku}
+            title="Скопировать артикул"
+          >
+            <Clipboard size={13} aria-hidden="true" /> {item.supplierSku}{' '}
+            {copied && <Check size={12} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+      <div className="item-price">
+        <span className="item-label">Стоимость</span>
+        {pending ? (
+          <strong className="pending-text">На оценке</strong>
+        ) : (
+          <>
+            <strong className="tabular-nums">{formatRubles(item.lineTotalKopecks ?? 0)}</strong>
+            <span className="tabular-nums">
+              {item.quantity} {item.unit} × {formatRubles(item.unitPriceKopecks ?? 0)}
+            </span>
+          </>
+        )}
+      </div>
+      <div className="item-shipping">
+        <span className="item-label">Отгрузка</span>
+        <span className={pending ? 'pending-text' : ''}>
+          <Timer size={14} aria-hidden="true" />{' '}
+          {pending ? 'Уточняется после подбора' : item.shippingEta?.replace(' после оплаты', '')}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function ItemList({
+  items,
+  activeWave,
+  resetSignal,
+  onPendingRef,
+  onCopied,
+}: ItemListProps) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ItemSort>('number');
+  useEffect(() => {
+    setFilter('all');
+    setQuery('');
+    setSort('number');
+  }, [resetSignal]);
+  const counts = {
+    all: items.length,
+    matched: items.filter((item) => item.status === 'matched').length,
+    pending: items.filter((item) => item.status === 'pending').length,
+  };
   const visibleItems = useMemo(() => {
     const filtered = filterItemsByWave(items, activeWave).filter((item) => {
       if (filter === 'matched' && item.status !== 'matched') return false;
       if (filter === 'pending' && item.status !== 'pending') return false;
-      return `${item.clientName} ${item.supplierName ?? ''} ${item.supplierSku ?? ''}`.toLocaleLowerCase('ru-RU').includes(query.toLocaleLowerCase('ru-RU'));
+      return `${item.clientName} ${item.supplierName ?? ''} ${item.supplierSku ?? ''}`
+        .toLocaleLowerCase('ru-RU')
+        .includes(query.toLocaleLowerCase('ru-RU'));
     });
     return sortItems(filtered, sort);
   }, [activeWave, filter, items, query, sort]);
-  return <section className="surface-card items-card" aria-labelledby="items-title">
-    <div className="section-heading section-heading--items"><div><div className="eyebrow">Спецификация</div><h2 id="items-title">Позиции заявки <span className="count-badge">{items.length}</span></h2></div><div className="items-tools"><div className="search-box"><Search size={16} aria-hidden="true" /><label className="sr-only" htmlFor="item-search">Поиск по названию или артикулу</label><input id="item-search" name="item-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по названию или артикулу" /></div><label className="sort-box"><span className="sr-only">Сортировка позиций</span><select name="item-sort" value={sort} onChange={(event) => setSort(event.target.value as ItemSort)}><option value="number">По номеру</option><option value="price_desc">Сначала дорогие</option><option value="shipping">По сроку отгрузки</option></select></label></div></div>
-    <div className="filter-tabs" role="tablist" aria-label="Фильтр позиций">{(['all', 'matched', 'pending'] as Filter[]).map((value) => <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'is-active' : ''} onClick={() => setFilter(value)}>{value === 'all' ? 'Все' : value === 'matched' ? 'Подобраны' : 'Ожидают подбора'} <span>{counts[value]}</span></button>)}</div>
-    {activeWave !== 'all' && <div className="active-filter">Фильтр волны: <b>{activeWave === 'pending' ? 'Уточняется' : activeWave === '2-3' ? '2–3 раб. дня' : '5–7 раб. дней'}</b></div>}
-    <div className="items-head" aria-hidden="true"><span>№</span><span>Запрос покупателя</span><span>Подбор поставщика</span><span>Стоимость</span><span>Отгрузка</span></div>
-    <div className="items-list">{visibleItems.length ? visibleItems.map((item) => <ItemRow key={item.id} item={item} onPendingRef={item.status === 'pending' ? onPendingRef : () => undefined} onCopied={onCopied} />) : <p className="empty-list">Ничего не найдено. Попробуйте изменить запрос или фильтр.</p>}</div>
-  </section>;
+  return (
+    <section className="surface-card items-card" aria-labelledby="items-title">
+      <div className="section-heading section-heading--items">
+        <div>
+          <div className="eyebrow">Спецификация</div>
+          <h2 id="items-title">
+            Позиции заявки <span className="count-badge">{items.length}</span>
+          </h2>
+        </div>
+        <div className="items-tools">
+          <div className="search-box">
+            <Search size={16} aria-hidden="true" />
+            <label className="sr-only" htmlFor="item-search">
+              Поиск по названию или артикулу
+            </label>
+            <input
+              id="item-search"
+              name="item-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Поиск по названию или артикулу"
+            />
+          </div>
+          <label className="sort-box">
+            <span className="sr-only">Сортировка позиций</span>
+            <select
+              name="item-sort"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as ItemSort)}
+            >
+              <option value="number">По номеру</option>
+              <option value="price_desc">Сначала дорогие</option>
+              <option value="shipping">По сроку отгрузки</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div className="filter-tabs" role="tablist" aria-label="Фильтр позиций">
+        {(['all', 'matched', 'pending'] as Filter[]).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={filter === value}
+            className={filter === value ? 'is-active' : ''}
+            onClick={() => setFilter(value)}
+          >
+            {value === 'all' ? 'Все' : value === 'matched' ? 'Подобраны' : 'Ожидают подбора'}{' '}
+            <span>{counts[value]}</span>
+          </button>
+        ))}
+      </div>
+      {activeWave !== 'all' && (
+        <div className="active-filter">
+          Фильтр волны:{' '}
+          <b>
+            {activeWave === 'pending'
+              ? 'Уточняется'
+              : activeWave === '2-3'
+                ? '2–3 раб. дня'
+                : '5–7 раб. дней'}
+          </b>
+        </div>
+      )}
+      <div className="items-head" aria-hidden="true">
+        <span>№</span>
+        <span>Запрос покупателя</span>
+        <span>Подбор поставщика</span>
+        <span>Стоимость</span>
+        <span>Отгрузка</span>
+      </div>
+      <div className="items-list">
+        {visibleItems.length ? (
+          visibleItems.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              onPendingRef={item.status === 'pending' ? onPendingRef : () => undefined}
+              onCopied={onCopied}
+            />
+          ))
+        ) : (
+          <p className="empty-list">Ничего не найдено. Попробуйте изменить запрос или фильтр.</p>
+        )}
+      </div>
+    </section>
+  );
 }

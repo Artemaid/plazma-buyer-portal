@@ -1,6 +1,17 @@
 import type { OrderItem } from '../domain/types';
 
-const headers = ['№', 'Ваш запрос', 'Предложение поставщика', 'Артикул', 'Количество', 'Единица', 'Цена за единицу, коп.', 'Сумма, коп.', 'Срок отгрузки', 'Статус'];
+const headers = [
+  '№',
+  'Ваш запрос',
+  'Предложение поставщика',
+  'Артикул',
+  'Количество',
+  'Единица',
+  'Цена за единицу, коп.',
+  'Сумма, коп.',
+  'Срок отгрузки',
+  'Статус',
+];
 
 function escapeCsv(value: string | number): string {
   const text = String(value);
@@ -8,18 +19,22 @@ function escapeCsv(value: string | number): string {
 }
 
 export function itemsToCsv(items: OrderItem[]): string {
-  const rows = items.map((item) => [
-    item.id,
-    item.clientName,
-    item.supplierName ?? 'Ожидает подбора',
-    item.supplierSku ?? 'На оценке',
-    item.quantity,
-    item.unit,
-    item.unitPriceKopecks ?? 'На оценке',
-    item.lineTotalKopecks ?? 'На оценке',
-    item.shippingEta ?? 'Уточняется после подбора',
-    item.status === 'matched' ? 'Подобрано' : 'Ожидает подбора',
-  ].map(escapeCsv).join(','));
+  const rows = items.map((item) =>
+    [
+      item.id,
+      item.clientName,
+      item.supplierName ?? 'Ожидает подбора',
+      item.supplierSku ?? 'На оценке',
+      item.quantity,
+      item.unit,
+      item.unitPriceKopecks ?? 'На оценке',
+      item.lineTotalKopecks ?? 'На оценке',
+      item.shippingEta ?? 'Уточняется после подбора',
+      item.status === 'matched' ? 'Подобрано' : 'Ожидает подбора',
+    ]
+      .map(escapeCsv)
+      .join(','),
+  );
   return `\uFEFF${[headers.join(','), ...rows].join('\r\n')}`;
 }
 
