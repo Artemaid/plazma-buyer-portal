@@ -8,7 +8,7 @@
 
 Так фронтенд и сервер используют один язык, один пакетный менеджер и один CI-контур. Это уменьшает число мест, где могут расходиться типы заявки и сценарии статусов. Цена решения понятна заранее: production-контур потребует отдельной базы и миграционной стратегии, а локальный запуск требует Node.js 22+.
 
-Проверка лежит в `server/src/db.ts`, `server/test/api.test.ts`, `npm run build:server` и Docker build в GitHub Actions.
+Это можно посмотреть в `server/src/db.ts` и `server/test/api.test.ts`. Сборка сервера и Docker build также проходят в GitHub Actions.
 
 ## API с бесшовным static fallback
 
@@ -16,7 +16,7 @@
 
 Это сохраняет живое демо доступным и одновременно показывает fullstack-контур в Docker. Fallback не маскирует production-требования. Авторизация, RBAC и реальные интеграции остаются отдельными задачами.
 
-Проверка лежит в `src/api/client.ts`, `openapi.yaml`, `docker-compose.yml` и workflow CI.
+Связанные места в репозитории: `src/api/client.ts`, `openapi.yaml`, `docker-compose.yml` и workflow CI.
 
 ## Иммутабельные версии счетов
 
@@ -24,7 +24,7 @@
 
 Так сверка сохраняет аудиторский след и не меняет уже оплаченный документ. В production к этому добавятся серверное хранение версий, подпись ссылки и права доступа.
 
-Проверка лежит в `src/utils/invoiceV2.ts`, `src/components/InvoiceReconciliation.tsx` и Playwright smoke.
+Версии счетов собраны в `src/utils/invoiceV2.ts` и `src/components/InvoiceReconciliation.tsx`. Сценарий проходит в Playwright smoke.
 
 ## Деньги и статусы остаются явными
 
@@ -32,7 +32,7 @@
 
 Это снижает риск тихих ошибок в B2B-суммах и делает демо воспроизводимым для ревьюера.
 
-Проверка лежит в `src/domain/calculations.ts`, `src/domain/statusMachine.ts`, `src/test/domain.test.ts` и `e2e/smoke.spec.ts`.
+Расчёты и состояния находятся в `src/domain/calculations.ts` и `src/domain/statusMachine.ts`. Их покрывают `src/test/domain.test.ts` и `e2e/smoke.spec.ts`.
 
 ## CI является частью продукта
 
