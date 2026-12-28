@@ -37,8 +37,15 @@ function readDemoQuery(): { status: DemoScenario; wave: ShipmentWaveKey } {
   };
 }
 
+function hasScenarioQuery(): boolean {
+  return (
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('scenario')
+  );
+}
+
 function App() {
   const [status, setStatus] = useState<DemoScenario>(() => readDemoQuery().status);
+  const [demoPreviewMode, setDemoPreviewMode] = useState(() => hasScenarioQuery());
   const [mapOpen, setMapOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [highlightPending, setHighlightPending] = useState(false);
@@ -62,6 +69,10 @@ function App() {
   const totalKopecks = sumMatchedKopecks(items);
   const matchedCount = countMatched(items);
   const waves = buildShipmentWaves(items);
+  const paymentLabel =
+    status === 'partial_paid'
+      ? `Оплачено ${matchedCount}/${order.totalCount} · требуется доплата`
+      : currentView.paymentLabel;
 
   useEffect(() => {
     return () => {
@@ -78,6 +89,7 @@ function App() {
       if (cancelled || !payload) return;
       setOrder(payload.order);
       setApiMode('Live REST API + SQLite');
+      if (!demoPreviewMode) setStatus(payload.order.processingStatus);
       setServerEvents(
         payload.events.map((event) => ({
           id: `server-${event.id}`,
@@ -101,6 +113,7 @@ function App() {
       const next = readDemoQuery();
       setStatus(next.status);
       setActiveWave(next.wave);
+      setDemoPreviewMode(hasScenarioQuery());
       setResetSignal((value) => value + 1);
     }
     window.addEventListener('popstate', syncFromLocation);
@@ -147,6 +160,7 @@ function App() {
     }, 2200);
   }
   function handleStatusChange(nextStatus: DemoScenario) {
+    setDemoPreviewMode(true);
     setStatus(nextStatus);
     setActiveWave('all');
     setResetSignal((value) => value + 1);
@@ -198,7 +212,7 @@ function App() {
     }, 1800);
   }
   async function approveMatching() {
-    if (apiMode !== 'Live REST API + SQLite') {
+    if (apiMode !== 'Live REST API + SQLite' || demoPreviewMode) {
       announce('Демо-превью: согласование не отправлено на сервер');
       return;
     }
@@ -334,12 +348,12 @@ function App() {
               totalKopecks={totalKopecks}
               matchedCount={matchedCount}
               totalCount={order.totalCount}
-              sourceTotalKopecks={order.totalKopecks}
-              paidKopecks={order.totalKopecks}
+              sourceTotalKopecks={order.paidKopecks}
+              paidKopecks={order.paidKopecks}
               invoice={order.invoice}
               status={status}
               paymentStatus={currentView.paymentStatus}
-              paymentLabel={currentView.paymentLabel}
+              paymentLabel={paymentLabel}
               invoiceAvailable={currentView.invoiceAvailable}
               onScrollPending={scrollToPending}
               onPreview={() => {
@@ -361,7 +375,12 @@ function App() {
         <span>Учебные реквизиты и документы · AverDoc prototype</span>
         <span>Все суммы в интерфейсе считаются в целых копейках</span>
       </footer>
-      <StatusMapModal open={mapOpen} onClose={() => setMapOpen(false)} activeStatus={status} />
+      <StatusMapModal
+        open={mapOpen}
+        onClose={() => setMapOpen(false)}
+        activeStatus={status}
+        order={order}
+      />
       <PdfPreviewModal
         open={previewOpen}
         order={order}

@@ -17,15 +17,8 @@ import { buildExecutiveBrief } from '../utils/executiveBrief';
 import { formatRubles, formatRublesCompact } from '../utils/format';
 const order = orderData as Order;
 const positionsCsv = readFileSync(new URL('../data/positions.csv', import.meta.url), 'utf8');
-const serverOrder = JSON.parse(
-  readFileSync(new URL('../../server/data/order.json', import.meta.url), 'utf8'),
-) as Order;
 
 describe('order calculations', () => {
-  it('keeps the server seed identical to the frontend source order', () => {
-    expect(serverOrder).toEqual(order);
-  });
-
   it('keeps the source total at 13,178,600 kopecks and excludes pending', () => {
     expect(sumMatchedKopecks(order.items)).toBe(13178600);
     expect(countMatched(order.items)).toBe(9);

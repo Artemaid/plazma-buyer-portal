@@ -1,17 +1,22 @@
 import { X } from 'lucide-react';
-import type { DemoScenario } from '../domain/types';
-import { STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
+import type { DemoScenario, Order } from '../domain/types';
+import { itemsForStatus, STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
+import { sumMatchedKopecks } from '../domain/calculations';
+import { formatRubles } from '../utils/format';
 
 export function StatusMapModal({
   open,
   onClose,
   activeStatus,
+  order,
 }: {
   open: boolean;
   onClose: () => void;
   activeStatus: DemoScenario;
+  order: Order;
 }) {
   if (!open) return null;
+  const fullTotal = sumMatchedKopecks(itemsForStatus(order, 'ready_for_approval'));
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <div
@@ -58,10 +63,13 @@ export function StatusMapModal({
         </ol>
         <div className={`branch-callout ${activeStatus === 'partial_paid' ? 'is-active' : ''}`}>
           <span className="branch-callout__tag">Развилка после оплаты</span>
-          <strong>Оплачено 9/10 · требуется доплата</strong>
+          <strong>
+            Оплачено {order.processedCount}/{order.totalCount} · требуется доплата
+          </strong>
           <p>
-            Счёт v1 на 131 786 ₽ оплачен. После подбора 10-й позиции формируется счёт v2, к доплате
-            20 800 ₽.
+            Счёт v1 на {formatRubles(order.paidKopecks)} оплачен. После подбора новых позиций
+            формируется счёт v2, к доплате{' '}
+            {formatRubles(Math.max(fullTotal - order.paidKopecks, 0))}.
           </p>
         </div>
         <div className="modal__foot">

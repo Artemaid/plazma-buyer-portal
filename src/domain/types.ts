@@ -34,16 +34,19 @@ export interface OrderItem {
   unitPriceKopecks: number | null;
   lineTotalKopecks: number | null;
   shippingEta: string | null;
+  shippingWave: Exclude<ShipmentWaveKey, 'all' | 'pending'> | null;
   status: ItemStatus;
 }
 
 export interface Order {
   number: string;
+  processingStatus: ProcessingStatus;
   paymentStatus: PaymentStatus;
   processedCount: number;
   totalCount: number;
   currency: 'RUB';
   totalKopecks: number;
+  paidKopecks: number;
   payer: Payer;
   invoice: Invoice;
   items: OrderItem[];
@@ -59,7 +62,6 @@ export interface StatusView {
   description: string;
   paymentLabel: string;
   paymentStatus: PaymentStatus | 'not_issued';
-  matchedCount: number;
   actionLabel: string;
   actionTone: 'quiet' | 'primary' | 'success';
   invoiceAvailable: boolean;

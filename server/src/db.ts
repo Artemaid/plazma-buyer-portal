@@ -26,6 +26,7 @@ interface OrderRow {
   processed_count: number;
   total_count: number;
   total_kopecks: number;
+  paid_kopecks: number;
   currency: 'RUB';
   payer_json: string;
   processing_note: string;
@@ -44,27 +45,30 @@ export function seedDatabase(database: DatabaseSync, order: Order): void {
   };
   if (existing.count > 0) return;
 
+  const processedLabel = `${order.processedCount} из ${order.totalCount}`;
+  const formattedTotal = new Intl.NumberFormat('ru-RU').format(order.totalKopecks / 100);
   database
     .prepare(
       `INSERT INTO orders
-    (number, processing_status, payment_status, processed_count, total_count, total_kopecks, currency, payer_json, processing_note)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    (number, processing_status, payment_status, processed_count, total_count, total_kopecks, paid_kopecks, currency, payer_json, processing_note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       order.number,
-      'matching',
+      order.processingStatus,
       order.paymentStatus,
       order.processedCount,
       order.totalCount,
       order.totalKopecks,
+      order.paidKopecks,
       order.currency,
       JSON.stringify(order.payer),
       order.processingNote,
     );
 
   const itemStatement = database.prepare(`INSERT INTO order_items
-    (id, order_number, client_name, supplier_name, supplier_sku, quantity, unit, unit_price_kopecks, line_total_kopecks, shipping_eta, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    (id, order_number, client_name, supplier_name, supplier_sku, quantity, unit, unit_price_kopecks, line_total_kopecks, shipping_eta, shipping_wave, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const item of order.items) {
     itemStatement.run(
       item.id,
@@ -77,6 +81,7 @@ export function seedDatabase(database: DatabaseSync, order: Order): void {
       item.unitPriceKopecks,
       item.lineTotalKopecks,
       item.shippingEta,
+      item.shippingWave,
       item.status,
     );
   }
@@ -98,7 +103,7 @@ export function seedDatabase(database: DatabaseSync, order: Order): void {
     .run(order.number, 'received', `Заявка №${order.number} принята в систему`);
   database
     .prepare(`INSERT INTO order_events (order_number, event_key, detail) VALUES (?, ?, ?)`)
-    .run(order.number, 'matching', 'Подобраны 9 из 10 позиций на 131 786 ₽');
+    .run(order.number, 'matching', `Подобраны ${processedLabel} позиций на ${formattedTotal} ₽`);
 }
 
 function mapItem(row: Record<string, unknown>): OrderItem {
@@ -112,6 +117,8 @@ function mapItem(row: Record<string, unknown>): OrderItem {
     unitPriceKopecks: row.unit_price_kopecks === null ? null : Number(row.unit_price_kopecks),
     lineTotalKopecks: row.line_total_kopecks === null ? null : Number(row.line_total_kopecks),
     shippingEta: row.shipping_eta === null ? null : String(row.shipping_eta),
+    shippingWave:
+      row.shipping_wave === null ? null : (String(row.shipping_wave) as OrderItem['shippingWave']),
     status: row.status as OrderItem['status'],
   };
 }
@@ -134,6 +141,8 @@ export function getOrder(database: DatabaseSync, number: string): Order | null {
     totalCount: row.total_count,
     currency: row.currency,
     totalKopecks: row.total_kopecks,
+    paidKopecks: row.paid_kopecks,
+    processingStatus: row.processing_status as Order['processingStatus'],
     payer: JSON.parse(row.payer_json) as Order['payer'],
     invoice: {
       number: invoice.number,

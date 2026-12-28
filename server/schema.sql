@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS orders (
   processed_count INTEGER NOT NULL,
   total_count INTEGER NOT NULL,
   total_kopecks INTEGER NOT NULL,
+  paid_kopecks INTEGER NOT NULL,
   currency TEXT NOT NULL,
   payer_json TEXT NOT NULL,
   processing_note TEXT NOT NULL
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   unit_price_kopecks INTEGER,
   line_total_kopecks INTEGER,
   shipping_eta TEXT,
+  shipping_wave TEXT,
   status TEXT NOT NULL,
   PRIMARY KEY (order_number, id)
 );

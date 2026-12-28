@@ -20,7 +20,8 @@ RUN groupadd --system app && useradd --system --gid app app && mkdir -p /data &&
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/schema.sql ./server/schema.sql
-COPY --from=build /app/server/data ./server/data
+COPY --from=build /app/src/data/order.json ./server/data/order.json
+COPY --from=build /app/public/invoice-demo.pdf ./server/data/invoice-demo.pdf
 
 USER app
 EXPOSE 3001

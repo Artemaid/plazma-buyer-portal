@@ -9,13 +9,13 @@ const database = openDatabase(
 );
 const orderData = JSON.parse(
   readFileSync(
-    process.env.SEED_ORDER_PATH ?? path.resolve(process.cwd(), 'server/data/order.json'),
+    process.env.SEED_ORDER_PATH ?? path.resolve(process.cwd(), 'src/data/order.json'),
     'utf8',
   ),
 ) as Order;
 seedDatabase(database, orderData);
 const invoicePath =
-  process.env.INVOICE_PATH ?? path.resolve(process.cwd(), 'server/data/invoice-demo.pdf');
+  process.env.INVOICE_PATH ?? path.resolve(process.cwd(), 'public/invoice-demo.pdf');
 const staticRoot = process.env.STATIC_ROOT ?? path.resolve(process.cwd(), 'dist');
 const server = createApiServer(database, invoicePath, staticRoot);
 const port = Number(process.env.PORT ?? 3001);

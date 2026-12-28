@@ -39,6 +39,7 @@ export function SummaryPanel({
   onCopyBrief,
 }: SummaryPanelProps) {
   const isPending = matchedCount < totalCount;
+  const pendingCount = totalCount - matchedCount;
   const isFullDemo = matchedCount === totalCount && status !== 'received' && status !== 'matching';
   const invoiceHref = `${import.meta.env.BASE_URL}invoice-demo.pdf`;
   const badgeTone =
@@ -66,7 +67,9 @@ export function SummaryPanel({
         <button type="button" className="pending-callout" onClick={onScrollPending}>
           <AlertCircle size={16} aria-hidden="true" />
           <span>
-            <b>1 позиция ожидает подбора</b>
+            <b>
+              {pendingCount} {pluralizePositions(pendingCount)} ожидают подбора
+            </b>
             <small>Итог изменится после оценки</small>
           </span>
         </button>

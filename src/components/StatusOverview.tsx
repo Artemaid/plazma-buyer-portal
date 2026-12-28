@@ -5,7 +5,9 @@ import {
   STATUS_VIEWS,
   selectionProgressForStatus,
   stageProgressForStatus,
+  itemsForStatus,
 } from '../domain/statusMachine';
+import { countMatched } from '../domain/calculations';
 
 interface StatusOverviewProps {
   order: Order;
@@ -28,6 +30,7 @@ export function StatusOverview({
   const activeIndex = STATUS_ORDER.indexOf(view.processingStatus);
   const stageProgress = stageProgressForStatus(status);
   const selectionProgress = selectionProgressForStatus(order, status);
+  const matchedCount = countMatched(itemsForStatus(order, status));
   const isPaid = view.paymentStatus === 'paid';
   return (
     <section className="status-card" aria-labelledby="status-title">
@@ -41,7 +44,7 @@ export function StatusOverview({
           <div className="metric-pill metric-pill--selection">
             <span className="metric-pill__label">Подобрано</span>
             <strong className="tabular-nums">
-              {view.matchedCount}/{order.totalCount}
+              {matchedCount}/{order.totalCount}
             </strong>
             <span className="metric-mini-track">
               <span style={{ width: `${selectionProgress}%` }} />
@@ -95,7 +98,11 @@ export function StatusOverview({
         </div>
         <div className="next-action__right">
           <span className="next-action__state">
-            {isPaid ? 'Оплата подтверждена' : view.paymentLabel}
+            {isPaid
+              ? 'Оплата подтверждена'
+              : status === 'partial_paid'
+                ? `Оплачено ${matchedCount}/${order.totalCount} · требуется доплата`
+                : view.paymentLabel}
           </span>
           {(status === 'ready_for_approval' || status === 'partial_paid') && (
             <button

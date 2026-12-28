@@ -22,7 +22,7 @@ export function pluralizePositions(count: number): string {
 }
 export function shipmentWaveKey(item: OrderItem): Exclude<ShipmentWaveKey, 'all'> {
   if (item.status === 'pending' || !item.shippingEta) return 'pending';
-  return item.shippingEta.startsWith('2-3') ? '2-3' : '5-7';
+  return item.shippingWave ?? (item.shippingEta.startsWith('2-3') ? '2-3' : '5-7');
 }
 export function filterItemsByWave(items: OrderItem[], wave: ShipmentWaveKey): OrderItem[] {
   return wave === 'all' ? items : items.filter((item) => shipmentWaveKey(item) === wave);
@@ -78,6 +78,7 @@ export function withDemoEstimate(items: OrderItem[]): OrderItem[] {
           unitPriceKopecks: DEMO_PENDING_UNIT_PRICE_KOPECKS,
           lineTotalKopecks: DEMO_PENDING_UNIT_PRICE_KOPECKS * item.quantity,
           shippingEta: '5-7 рабочих дней после оплаты',
+          shippingWave: '5-7',
           status: 'matched' as const,
         },
   );
