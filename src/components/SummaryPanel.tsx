@@ -63,6 +63,11 @@ export function SummaryPanel({
           ? 'Позиции ещё в работе у снабженца'
           : `Подобрано ${matchedCount} из ${totalCount} ${pluralizePositions(totalCount)}`}
       </p>
+      {status !== 'received' && (
+        <small className="summary-tax-note">
+          Отдельное начисление НДС не предусмотрено (учебный счёт)
+        </small>
+      )}
       {isPending && status !== 'received' && (
         <button type="button" className="pending-callout" onClick={onScrollPending}>
           <AlertCircle size={16} aria-hidden="true" />

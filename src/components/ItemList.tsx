@@ -76,6 +76,7 @@ function ItemRow({
       copiedRequestTimeoutRef.current = null;
     }, 1800);
   }
+  const managerMailto = `mailto:supply@averdoc-demo.example?subject=${encodeURIComponent(`Заявка №${orderNumber}, позиция №${item.id}`)}&body=${encodeURIComponent(`Подскажите, пожалуйста, срок подбора по позиции «${item.clientName}». Контакт учебный.`)}`;
   return (
     <div
       ref={pending ? onPendingRef : undefined}
@@ -105,6 +106,12 @@ function ItemRow({
               <Clipboard size={13} aria-hidden="true" />{' '}
               {copiedRequest ? 'Скопировано ✓' : 'Скопировать запрос менеджеру'}
             </button>
+            <a className="manager-contact-button" href={managerMailto}>
+              Написать снабженцу
+            </a>
+            <small className="pending-detail">
+              Срок оценки поставщиком в исходной заявке не указан
+            </small>
           </>
         ) : (
           <>
@@ -182,10 +189,6 @@ export function ItemList({
     return sortItems(filtered, sort);
   }, [activeWave, filter, items, query, sort]);
   const filters: Filter[] = ['all', 'matched', 'pending'];
-  function moveFilter(current: Filter, direction: -1 | 1) {
-    const index = filters.indexOf(current);
-    setFilter(filters[(index + direction + filters.length) % filters.length]);
-  }
   return (
     <section className="surface-card items-card" aria-labelledby="items-title">
       <div className="section-heading section-heading--items">
@@ -237,7 +240,15 @@ export function ItemList({
             onKeyDown={(event) => {
               if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 event.preventDefault();
-                moveFilter(value, event.key === 'ArrowLeft' ? -1 : 1);
+                const nextFilter =
+                  filters[
+                    (filters.indexOf(value) +
+                      (event.key === 'ArrowLeft' ? -1 : 1) +
+                      filters.length) %
+                      filters.length
+                  ];
+                setFilter(nextFilter);
+                document.getElementById(`items-filter-${nextFilter}`)?.focus();
               }
             }}
           >

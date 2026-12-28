@@ -11,7 +11,12 @@ import { StatusMapModal } from './components/StatusMapModal';
 import { StatusOverview } from './components/StatusOverview';
 import { SummaryPanel } from './components/SummaryPanel';
 import { approveLiveOrder, loadLiveOrder, type ApiMode } from './api/client';
-import { buildShipmentWaves, countMatched, sumMatchedKopecks } from './domain/calculations';
+import {
+  buildShipmentWaves,
+  countMatched,
+  paidKopecksForStatus,
+  sumMatchedKopecks,
+} from './domain/calculations';
 import type { OrderEvent } from './domain/events';
 import { DEMO_SCENARIOS, itemsForStatus, STATUS_VIEWS } from './domain/statusMachine';
 import type { DemoScenario, Order, ShipmentWaveKey } from './domain/types';
@@ -71,7 +76,7 @@ function App() {
   const waves = buildShipmentWaves(items);
   const paymentLabel =
     status === 'partial_paid'
-      ? `Оплачено ${matchedCount}/${order.totalCount} · требуется доплата`
+      ? `Оплачено ${order.processedCount}/${order.totalCount} · требуется доплата`
       : currentView.paymentLabel;
 
   useEffect(() => {
@@ -90,9 +95,11 @@ function App() {
       setOrder(payload.order);
       setApiMode('Live REST API + SQLite');
       if (!demoPreviewMode) setStatus(payload.order.processingStatus);
+      setApprovalConfirmed(payload.events.some((event) => event.eventKey === 'approved'));
       setServerEvents(
         payload.events.map((event) => ({
           id: `server-${event.id}`,
+          eventKey: event.eventKey,
           label:
             event.eventKey === 'approved'
               ? 'Согласование'
@@ -213,11 +220,21 @@ function App() {
     }, 1800);
   }
   async function approveMatching() {
+    if (approvalPending || approvalConfirmed) return;
     if (apiMode !== 'Live REST API + SQLite' || demoPreviewMode) {
-      announce('Демо-превью: согласование не отправлено на сервер');
+      setLocalEvents((events) => [
+        ...events,
+        {
+          id: `demo-approved-${Date.now()}`,
+          eventKey: 'approved',
+          label: 'Согласование (демо)',
+          detail: 'Подбор согласован покупателем (демо-режим)',
+        },
+      ]);
+      setApprovalConfirmed(true);
+      announce('Согласование зафиксировано в демо-истории');
       return;
     }
-    if (approvalPending || approvalConfirmed) return;
     setApprovalPending(true);
     try {
       const apiEvent = await approveLiveOrder(order.number);
@@ -229,6 +246,7 @@ function App() {
         ...events,
         {
           id: `local-${apiEvent.id}`,
+          eventKey: apiEvent.eventKey,
           label: 'Согласование',
           detail: apiEvent.detail,
         },
@@ -259,7 +277,6 @@ function App() {
             <ShieldCheck size={15} aria-hidden="true" /> Защищённый просмотр
           </span>
           <span className="training-chip">Учебный прототип</span>
-          <span className="source-chip">Источник: {apiMode}</span>
         </div>
       </header>
       <main className="page-content">
@@ -293,6 +310,7 @@ function App() {
           onChange={handleStatusChange}
           onReset={reset}
           onOpenMap={() => setMapOpen(true)}
+          apiMode={apiMode}
         />
         <StatusOverview
           order={order}
@@ -342,15 +360,19 @@ function App() {
                 onCopied={(label) => announce(`Скопировано: ${label}`)}
               />
             </div>
-            <EventTimeline status={status} extraEvents={[...serverEvents, ...localEvents]} />
+            <EventTimeline
+              order={order}
+              status={status}
+              extraEvents={[...serverEvents, ...localEvents]}
+            />
           </div>
           <div className="workspace-rail">
             <SummaryPanel
               totalKopecks={totalKopecks}
               matchedCount={matchedCount}
               totalCount={order.totalCount}
-              sourceTotalKopecks={order.paidKopecks}
-              paidKopecks={order.paidKopecks}
+              sourceTotalKopecks={order.totalKopecks}
+              paidKopecks={paidKopecksForStatus(order, status)}
               invoice={order.invoice}
               status={status}
               paymentStatus={currentView.paymentStatus}

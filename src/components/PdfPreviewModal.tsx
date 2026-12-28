@@ -33,6 +33,8 @@ export function PdfPreviewModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -40,7 +42,7 @@ export function PdfPreviewModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
@@ -65,7 +67,7 @@ export function PdfPreviewModal({
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [onClose, open]);
+  }, [open]);
   if (!open) return null;
 
   return (
@@ -106,6 +108,7 @@ export function PdfPreviewModal({
               if (event.key === 'ArrowRight') {
                 event.preventDefault();
                 onTabChange('reconciliation');
+                document.getElementById('pdf-preview-tab-reconciliation')?.focus();
               }
             }}
           >
@@ -123,6 +126,7 @@ export function PdfPreviewModal({
               if (event.key === 'ArrowLeft') {
                 event.preventDefault();
                 onTabChange('pdf');
+                document.getElementById('pdf-preview-tab-pdf')?.focus();
               }
             }}
           >

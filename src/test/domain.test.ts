@@ -6,6 +6,7 @@ import {
   calculateDueKopecks,
   countMatched,
   filterItemsByWave,
+  paidKopecksForStatus,
   pluralizePositions,
   sortItems,
   sumMatchedKopecks,
@@ -97,6 +98,11 @@ describe('status machine', () => {
     expect(sumMatchedKopecks(approvalItems)).toBe(15258600);
     expect(calculateDueKopecks(15258600, 13178600)).toBe(2080000);
     expect(itemsForStatus(order, 'partial_paid')).toHaveLength(10);
+  });
+  it('derives paid amount from the active payment scenario', () => {
+    expect(paidKopecksForStatus(order, 'matching')).toBe(0);
+    expect(paidKopecksForStatus(order, 'partial_paid')).toBe(order.totalKopecks);
+    expect(paidKopecksForStatus(order, 'in_delivery')).toBe(order.totalKopecks);
   });
 });
 

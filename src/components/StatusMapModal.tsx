@@ -19,6 +19,8 @@ export function StatusMapModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -26,7 +28,7 @@ export function StatusMapModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
@@ -51,7 +53,7 @@ export function StatusMapModal({
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [onClose, open]);
+  }, [open]);
   if (!open) return null;
   const fullTotal = sumMatchedKopecks(itemsForStatus(order, 'ready_for_approval'));
   return (
@@ -111,9 +113,9 @@ export function StatusMapModal({
             Оплачено {order.processedCount}/{order.totalCount} · требуется доплата
           </strong>
           <p>
-            Счёт v1 на {formatRubles(order.paidKopecks)} оплачен. После подбора новых позиций
+            Счёт v1 на {formatRubles(order.totalKopecks)} оплачен. После подбора новых позиций
             формируется счёт v2, к доплате{' '}
-            {formatRubles(Math.max(fullTotal - order.paidKopecks, 0))}.
+            {formatRubles(Math.max(fullTotal - order.totalKopecks, 0))}.
           </p>
         </div>
         <div className="modal__foot">

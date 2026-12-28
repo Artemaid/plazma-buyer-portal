@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 import { createApiServer } from '../src/api';
-import { openDatabase, seedDatabase } from '../src/db';
+import { getOrder, openDatabase, seedDatabase } from '../src/db';
 import orderData from '../../src/data/order.json';
 import type { Order } from '../../src/domain/types';
-import type { DatabaseSync } from 'node:sqlite';
 import type { Server } from 'node:http';
 
 const order = orderData as Order;
@@ -128,6 +131,60 @@ describe('Plazma REST API', () => {
     } finally {
       if (previousOrigin === undefined) delete process.env.CORS_ORIGIN;
       else process.env.CORS_ORIGIN = previousOrigin;
+    }
+  });
+
+  it('creates parent folders for a fresh file database', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'plazma-db-'));
+    const dbPath = path.join(root, 'nested', 'plazma.sqlite');
+    try {
+      const fileDatabase = openDatabase(dbPath);
+      expect(fileDatabase).toBeDefined();
+      fileDatabase.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('migrates legacy SQLite columns and backfills shipping waves', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'plazma-legacy-'));
+    const dbPath = path.join(root, 'legacy.sqlite');
+    const legacy = new DatabaseSync(dbPath);
+    legacy.exec(`
+      CREATE TABLE orders (
+        number TEXT PRIMARY KEY, processing_status TEXT NOT NULL, payment_status TEXT NOT NULL,
+        processed_count INTEGER NOT NULL, total_count INTEGER NOT NULL, total_kopecks INTEGER NOT NULL,
+        currency TEXT NOT NULL, payer_json TEXT NOT NULL, processing_note TEXT NOT NULL
+      );
+      CREATE TABLE order_items (
+        id INTEGER NOT NULL, order_number TEXT NOT NULL, client_name TEXT NOT NULL,
+        supplier_name TEXT, supplier_sku TEXT, quantity INTEGER NOT NULL, unit TEXT NOT NULL,
+        unit_price_kopecks INTEGER, line_total_kopecks INTEGER, shipping_eta TEXT, status TEXT NOT NULL,
+        PRIMARY KEY (order_number, id)
+      );
+      CREATE TABLE invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, order_number TEXT NOT NULL, version INTEGER NOT NULL,
+        number TEXT NOT NULL, filename TEXT NOT NULL, is_training INTEGER NOT NULL, note TEXT NOT NULL
+      );
+      CREATE TABLE order_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, order_number TEXT NOT NULL, event_key TEXT NOT NULL,
+        detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO orders VALUES ('legacy', 'matching', 'unpaid', 1, 2, 1000, 'RUB', '{}', 'note');
+      INSERT INTO order_items VALUES (1, 'legacy', 'Труба', 'Поставщик', 'SKU', 1, 'шт.', 1000, 1000, '2-3 рабочих дня после оплаты', 'matched');
+      INSERT INTO invoices (order_number, version, number, filename, is_training, note)
+        VALUES ('legacy', 1, 'DEMO-LEGACY', 'invoice-demo.pdf', 1, 'Учебный');
+    `);
+    legacy.close();
+    try {
+      const migrated = openDatabase(dbPath);
+      const migratedOrder = getOrder(migrated, 'legacy');
+      expect(migratedOrder?.paidKopecks).toBe(0);
+      expect(Number.isNaN(migratedOrder?.paidKopecks)).toBe(false);
+      expect(migratedOrder?.items[0].shippingWave).toBe('2-3');
+      migrated.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

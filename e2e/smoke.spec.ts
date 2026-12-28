@@ -82,3 +82,42 @@ test('ready scenario renders the complete invoice v2 and deep links stay reversi
   await page.keyboard.press('/');
   await expect(page.locator('#item-search')).toBeFocused();
 });
+
+test('demo approval is local, repeat-safe and keeps modal tab focus', async ({ page }) => {
+  await page.goto('./?scenario=ready_for_approval');
+  const approve = page.getByRole('button', { name: 'Согласовать подбор' });
+  await approve.click();
+  await expect(page.getByRole('status')).toContainText('Согласование зафиксировано в демо-истории');
+  await expect(page.getByRole('button', { name: 'Согласовано ✓' })).toBeDisabled();
+  await expect(page.locator('.timeline-list')).toContainText(
+    'Подбор согласован покупателем (демо-режим)',
+  );
+  expect(
+    await page
+      .locator('.timeline-list')
+      .getByText('Подбор согласован покупателем (демо-режим)')
+      .count(),
+  ).toBe(1);
+
+  await page.getByRole('button', { name: 'Открыть предпросмотр' }).click();
+  await page.getByRole('tab', { name: 'Сверка счёта vs спецификация' }).click();
+  await expect(page.getByRole('tab', { name: 'Сверка счёта vs спецификация' })).toBeFocused();
+});
+
+test('partial payment and mobile first screen stay buyer-facing', async ({ page }) => {
+  await page.goto('./?scenario=partial_paid');
+  await expect(page.locator('.status-badge')).toContainText('Оплачено 9/10');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await expect(page.locator('.summary-total')).toContainText('131');
+  await expect(page.getByRole('link', { name: 'Скачать предварительный счёт' })).toBeVisible();
+  const downloadBox = await page
+    .getByRole('link', { name: 'Скачать предварительный счёт' })
+    .boundingBox();
+  expect(downloadBox).not.toBeNull();
+  expect(downloadBox!.y + downloadBox!.height).toBeLessThanOrEqual(844);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
+    false,
+  );
+});

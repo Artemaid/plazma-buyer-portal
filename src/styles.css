@@ -289,6 +289,27 @@ h2 {
   justify-content: flex-end;
   gap: 8px;
 }
+.demo-bar__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  min-width: 0;
+}
+.demo-bar__toggle {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent-deep);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0;
+  text-align: left;
+}
+.demo-source-note {
+  color: var(--muted);
+  font-size: 10px;
+}
 .scenario-pills {
   display: flex;
   flex-wrap: wrap;
@@ -664,6 +685,13 @@ h2 {
   font-size: 12px;
   line-height: 1.45;
   margin-top: 3px;
+}
+.summary-tax-note {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+  margin-top: 5px;
 }
 .pending-callout {
   display: flex;
@@ -1191,6 +1219,25 @@ h2 {
 .manager-copy-button:hover {
   background: var(--accent-soft);
 }
+.manager-contact-button {
+  display: inline-flex;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  margin: 8px 0 0 4px;
+  padding: 3px 5px;
+  text-decoration: none;
+}
+.manager-contact-button:hover {
+  text-decoration: underline;
+}
+.pending-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+  margin-top: 5px;
+}
 .item-price strong {
   display: block;
   font-size: 12px;
@@ -1621,6 +1668,23 @@ h2 {
     flex-direction: column;
     gap: 13px;
     padding: 14px;
+  }
+  .demo-bar__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .demo-bar__heading {
+    display: none;
+  }
+  .demo-bar__body {
+    display: none;
+    align-items: stretch;
+    width: 100%;
+  }
+  .demo-bar__body.is-expanded {
+    display: flex;
   }
   .demo-bar__controls {
     justify-content: stretch;

@@ -1,4 +1,4 @@
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, Download } from 'lucide-react';
 import type { DemoScenario, Order } from '../domain/types';
 import {
   STATUS_ORDER,
@@ -104,6 +104,15 @@ export function StatusOverview({
                 ? `Оплачено ${matchedCount}/${order.totalCount} · требуется доплата`
                 : view.paymentLabel}
           </span>
+          {status === 'matching' && (
+            <a
+              className="button button--primary button--compact"
+              href={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
+              download="invoice-demo.pdf"
+            >
+              <Download size={14} aria-hidden="true" /> Скачать предварительный счёт
+            </a>
+          )}
           {(status === 'ready_for_approval' || status === 'partial_paid') && (
             <button
               type="button"

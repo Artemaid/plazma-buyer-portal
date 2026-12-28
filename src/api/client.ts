@@ -10,6 +10,17 @@ export interface ApiEvent {
 
 export type ApiMode = 'Static JSON' | 'Live REST API + SQLite';
 
+const APPROVAL_ERRORS: Record<string, string> = {
+  ALREADY_APPROVED: 'Согласование уже было записано',
+  ORDER_NOT_READY_FOR_APPROVAL: 'Согласование доступно после полного подбора',
+  INTERNAL_ERROR: 'Сервер временно недоступен. Попробуйте ещё раз',
+  INVALID_URL: 'Не удалось определить номер заявки',
+};
+
+function friendlyApprovalError(code: string | undefined, fallback: string): Error {
+  return new Error(APPROVAL_ERRORS[code ?? ''] ?? fallback);
+}
+
 function apiUrl(pathname: string): string {
   const base = import.meta.env.VITE_API_BASE_URL ?? '';
   if (!base) return pathname;
@@ -65,12 +76,17 @@ export async function approveLiveOrder(number: string): Promise<ApiEvent | null>
         message?: string;
         error?: string;
       } | null;
-      throw new Error(body?.message ?? 'Согласование не принято сервером');
+      throw friendlyApprovalError(body?.error, body?.message ?? 'Согласование не принято сервером');
     }
     const body = (await response.json()) as { event?: ApiEvent };
     return body.event ?? null;
   } catch (error) {
-    if (error instanceof Error) throw error;
+    if (error instanceof Error && error.message !== 'Failed to fetch') {
+      if (error.name === 'AbortError') {
+        throw new Error('Сервер не ответил вовремя. Попробуйте ещё раз');
+      }
+      throw error;
+    }
     throw new Error('Не удалось связаться с сервером согласования');
   }
 }

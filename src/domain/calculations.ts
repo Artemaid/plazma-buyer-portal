@@ -1,4 +1,11 @@
-import type { ItemSort, OrderItem, ShipmentWave, ShipmentWaveKey } from './types';
+import type {
+  DemoScenario,
+  ItemSort,
+  Order,
+  OrderItem,
+  ShipmentWave,
+  ShipmentWaveKey,
+} from './types';
 
 export const DEMO_PENDING_UNIT_PRICE_KOPECKS = 520000;
 export const isMatched = (item: OrderItem): boolean => item.status === 'matched';
@@ -41,10 +48,11 @@ export function sortItems(items: OrderItem[], sort: ItemSort): OrderItem[] {
   });
 }
 export function buildShipmentWaves(items: OrderItem[]): ShipmentWave[] {
-  const grouped = new Map<string, { count: number; totalKopecks: number }>();
+  const grouped = new Map<'2-3' | '5-7', { count: number; totalKopecks: number }>();
   for (const item of items) {
-    if (!isMatched(item) || item.lineTotalKopecks === null || !item.shippingEta) continue;
-    const key = item.shippingEta;
+    if (!isMatched(item) || item.lineTotalKopecks === null || !item.shippingWave) continue;
+    const key = item.shippingWave;
+    if (key !== '2-3' && key !== '5-7') continue;
     const existing = grouped.get(key) ?? { count: 0, totalKopecks: 0 };
     grouped.set(key, {
       count: existing.count + 1,
@@ -56,13 +64,13 @@ export function buildShipmentWaves(items: OrderItem[]): ShipmentWave[] {
       key: '2-3',
       label: '2–3 раб. дня',
       detail: 'после оплаты',
-      ...(grouped.get('2-3 рабочих дня после оплаты') ?? { count: 0, totalKopecks: 0 }),
+      ...(grouped.get('2-3') ?? { count: 0, totalKopecks: 0 }),
     },
     {
       key: '5-7',
       label: '5–7 раб. дней',
       detail: 'после оплаты',
-      ...(grouped.get('5-7 рабочих дней после оплаты') ?? { count: 0, totalKopecks: 0 }),
+      ...(grouped.get('5-7') ?? { count: 0, totalKopecks: 0 }),
     },
   ];
   return waves.filter((wave): wave is ShipmentWave => wave.count > 0);
@@ -85,4 +93,12 @@ export function withDemoEstimate(items: OrderItem[]): OrderItem[] {
 }
 export function calculateDueKopecks(totalKopecks: number, paidKopecks: number): number {
   return Math.max(totalKopecks - paidKopecks, 0);
+}
+
+export function paidKopecksForStatus(order: Order, status: DemoScenario): number {
+  if (status === 'partial_paid') {
+    return order.paidKopecks > 0 ? order.paidKopecks : order.totalKopecks;
+  }
+  if (status === 'in_delivery' || status === 'completed') return order.totalKopecks;
+  return order.paidKopecks;
 }

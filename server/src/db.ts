@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Order, OrderItem } from '../../src/domain/types.js';
@@ -33,9 +33,33 @@ interface OrderRow {
 }
 
 export function openDatabase(dbPath = process.env.DB_PATH ?? ':memory:'): DatabaseSync {
+  if (dbPath !== ':memory:') mkdirSync(path.dirname(dbPath), { recursive: true });
   const database = new DatabaseSync(dbPath);
   const schemaPath = path.resolve(process.cwd(), 'server/schema.sql');
   database.exec(readFileSync(schemaPath, 'utf8'));
+  const orderColumns = database.prepare('PRAGMA table_info(orders)').all() as Array<{
+    name: string;
+  }>;
+  if (!orderColumns.some((column) => column.name === 'paid_kopecks')) {
+    database.exec('ALTER TABLE orders ADD COLUMN paid_kopecks INTEGER NOT NULL DEFAULT 0');
+  }
+  const itemColumns = database.prepare('PRAGMA table_info(order_items)').all() as Array<{
+    name: string;
+  }>;
+  if (!itemColumns.some((column) => column.name === 'shipping_wave')) {
+    database.exec('ALTER TABLE order_items ADD COLUMN shipping_wave TEXT');
+  }
+  database
+    .prepare(
+      `UPDATE order_items
+       SET shipping_wave = CASE
+         WHEN shipping_eta LIKE '2-3%' THEN '2-3'
+         WHEN shipping_eta LIKE '5-7%' THEN '5-7'
+         ELSE NULL
+       END
+       WHERE shipping_wave IS NULL`,
+    )
+    .run();
   return database;
 }
 
@@ -141,7 +165,7 @@ export function getOrder(database: DatabaseSync, number: string): Order | null {
     totalCount: row.total_count,
     currency: row.currency,
     totalKopecks: row.total_kopecks,
-    paidKopecks: row.paid_kopecks,
+    paidKopecks: Number(row.paid_kopecks ?? 0),
     processingStatus: row.processing_status as Order['processingStatus'],
     payer: JSON.parse(row.payer_json) as Order['payer'],
     invoice: {
