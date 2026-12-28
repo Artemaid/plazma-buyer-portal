@@ -56,18 +56,24 @@ describe('Plazma REST API', () => {
     expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe('%PDF');
   });
 
-  it('rejects invalid approval transitions and records an approval event', async () => {
+  it('rejects matching approval without a server-side ready state', async () => {
     const rejected = await fetch(`${baseUrl}/api/orders/853933/approve`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ actor: 'qa' }),
     });
     expect(rejected.status).toBe(409);
+    expect(await rejected.json()).toMatchObject({ error: 'ORDER_NOT_READY_FOR_APPROVAL' });
+  });
 
+  it('approves the database ready state and blocks repeat approval', async () => {
+    database
+      .prepare("UPDATE orders SET processing_status = 'ready_for_approval' WHERE number = ?")
+      .run('853933');
     const approved = await fetch(`${baseUrl}/api/orders/853933/approve`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ actor: 'qa', demoStatus: 'ready_for_approval' }),
+      body: JSON.stringify({ actor: 'qa' }),
     });
     const body = (await approved.json()) as { order: Order; event: { eventKey: string } };
     expect(approved.status).toBe(200);
@@ -78,6 +84,21 @@ describe('Plazma REST API', () => {
         .prepare('SELECT processing_status, payment_status FROM orders WHERE number = ?')
         .get('853933'),
     ).toEqual({ processing_status: 'ready_for_approval', payment_status: 'unpaid' });
+
+    const repeat = await fetch(`${baseUrl}/api/orders/853933/approve`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor: 'qa' }),
+    });
+    expect(repeat.status).toBe(409);
+    expect(await repeat.json()).toMatchObject({ error: 'ALREADY_APPROVED' });
+    expect(
+      (
+        database
+          .prepare("SELECT COUNT(*) AS count FROM order_events WHERE event_key = 'approved'")
+          .get() as { count: number }
+      ).count,
+    ).toBe(1);
   });
 
   it('returns a safe not found response', async () => {

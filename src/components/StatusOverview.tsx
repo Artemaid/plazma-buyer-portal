@@ -12,9 +12,18 @@ interface StatusOverviewProps {
   status: DemoScenario;
   onChange: (status: DemoScenario) => void;
   onApprove: () => void;
+  approvalConfirmed: boolean;
+  approvalPending: boolean;
 }
 
-export function StatusOverview({ order, status, onChange, onApprove }: StatusOverviewProps) {
+export function StatusOverview({
+  order,
+  status,
+  onChange,
+  onApprove,
+  approvalConfirmed,
+  approvalPending,
+}: StatusOverviewProps) {
   const view = STATUS_VIEWS[status];
   const activeIndex = STATUS_ORDER.indexOf(view.processingStatus);
   const stageProgress = stageProgressForStatus(status);
@@ -93,8 +102,13 @@ export function StatusOverview({ order, status, onChange, onApprove }: StatusOve
               type="button"
               className="button button--primary button--compact"
               onClick={onApprove}
+              disabled={approvalPending || approvalConfirmed}
             >
-              Согласовать подбор
+              {approvalConfirmed
+                ? 'Согласовано ✓'
+                : approvalPending
+                  ? 'Согласование…'
+                  : 'Согласовать подбор'}
             </button>
           )}
         </div>

@@ -12,9 +12,9 @@ export function EventTimeline({
   const generatedEvents = eventsForStatus(status);
   const events = [
     ...generatedEvents,
-    ...extraEvents.filter(
-      (event) => !generatedEvents.some((generated) => generated.detail === event.detail),
-    ),
+    ...extraEvents
+      .filter((event) => !(status === 'received' && event.label === 'Этап 2'))
+      .filter((event) => !generatedEvents.some((generated) => generated.detail === event.detail)),
   ];
   return (
     <section className="surface-card timeline-card" aria-labelledby="timeline-title">
@@ -27,7 +27,7 @@ export function EventTimeline({
       </div>
       <ol className="timeline-list">
         {events.map((event) => (
-          <li key={`${event.label}-${event.detail}`}>
+          <li key={event.id}>
             <span className="timeline-marker" />
             <div>
               <small>{event.label}</small>

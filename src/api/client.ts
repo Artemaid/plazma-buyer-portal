@@ -49,10 +49,7 @@ export async function loadLiveOrder(
   }
 }
 
-export async function approveLiveOrder(
-  number: string,
-  demoStatus?: string,
-): Promise<ApiEvent | null> {
+export async function approveLiveOrder(number: string): Promise<ApiEvent | null> {
   if (!apiCanBeAvailable()) return null;
   try {
     const response = await fetchWithTimeout(
@@ -60,13 +57,20 @@ export async function approveLiveOrder(
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ actor: 'buyer', demoStatus }),
+        body: JSON.stringify({ actor: 'buyer' }),
       },
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      throw new Error(body?.message ?? 'Согласование не принято сервером');
+    }
     const body = (await response.json()) as { event?: ApiEvent };
     return body.event ?? null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof Error) throw error;
+    throw new Error('Не удалось связаться с сервером согласования');
   }
 }

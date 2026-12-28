@@ -175,8 +175,7 @@ export function createApiServer(
         const body = await readJsonBody(request);
         const actor =
           typeof body.actor === 'string' && body.actor.length <= 120 ? body.actor : 'buyer';
-        const demoStatus = typeof body.demoStatus === 'string' ? body.demoStatus : undefined;
-        const order = approveOrder(database, orderNumber, actor, demoStatus);
+        const order = approveOrder(database, orderNumber, actor);
         if (!order) {
           sendError(response, 404, 'ORDER_NOT_FOUND', 'Order not found');
           return;
@@ -188,14 +187,19 @@ export function createApiServer(
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unexpected server error';
       const status =
-        message === 'ORDER_NOT_READY_FOR_APPROVAL'
+        message === 'ORDER_NOT_READY_FOR_APPROVAL' || message === 'ALREADY_APPROVED'
           ? 409
           : message === 'BODY_TOO_LARGE'
             ? 413
             : message === 'INVALID_JSON'
               ? 400
               : 500;
-      sendError(response, status, message, status === 500 ? 'Unexpected server error' : message);
+      if (status === 500) {
+        console.error('Unhandled API error', error);
+        sendError(response, 500, 'INTERNAL_ERROR', 'Unexpected server error');
+      } else {
+        sendError(response, status, message, message);
+      }
     }
   });
 }

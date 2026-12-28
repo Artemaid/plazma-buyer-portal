@@ -50,6 +50,8 @@ function App() {
   const [apiMode, setApiMode] = useState<ApiMode>('Static JSON');
   const [serverEvents, setServerEvents] = useState<OrderEvent[]>([]);
   const [localEvents, setLocalEvents] = useState<OrderEvent[]>([]);
+  const [approvalPending, setApprovalPending] = useState(false);
+  const [approvalConfirmed, setApprovalConfirmed] = useState(false);
   const [previewTab, setPreviewTab] = useState<PdfPreviewTab>('pdf');
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
@@ -78,6 +80,7 @@ function App() {
       setApiMode('Live REST API + SQLite');
       setServerEvents(
         payload.events.map((event) => ({
+          id: `server-${event.id}`,
           label:
             event.eventKey === 'approved'
               ? 'Согласование'
@@ -147,6 +150,9 @@ function App() {
     setStatus(nextStatus);
     setActiveWave('all');
     setResetSignal((value) => value + 1);
+    setLocalEvents([]);
+    setApprovalPending(false);
+    setApprovalConfirmed(false);
   }
   function scrollToPending() {
     pendingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -192,15 +198,35 @@ function App() {
     }, 1800);
   }
   async function approveMatching() {
-    const apiEvent = await approveLiveOrder(order.number, status);
-    setLocalEvents((events) => [
-      ...events,
-      {
-        label: 'Согласование',
-        detail: apiEvent?.detail ?? 'Подбор согласован покупателем',
-      },
-    ]);
-    announce('Согласование записано в историю событий');
+    if (apiMode !== 'Live REST API + SQLite') {
+      announce('Демо-превью: согласование не отправлено на сервер');
+      return;
+    }
+    if (approvalPending || approvalConfirmed) return;
+    setApprovalPending(true);
+    try {
+      const apiEvent = await approveLiveOrder(order.number);
+      if (!apiEvent) {
+        announce('Согласование не записано: сервер недоступен');
+        return;
+      }
+      setLocalEvents((events) => [
+        ...events,
+        {
+          id: `local-${apiEvent.id}`,
+          label: 'Согласование',
+          detail: apiEvent.detail,
+        },
+      ]);
+      setApprovalConfirmed(true);
+      announce('Согласование записано в историю событий');
+    } catch (error) {
+      announce(
+        `Согласование не записано: ${error instanceof Error ? error.message : 'ошибка сервера'}`,
+      );
+    } finally {
+      setApprovalPending(false);
+    }
   }
 
   return (
@@ -258,6 +284,8 @@ function App() {
           status={status}
           onChange={handleStatusChange}
           onApprove={approveMatching}
+          approvalConfirmed={approvalConfirmed}
+          approvalPending={approvalPending}
         />
         <div className="print-summary">
           <div>

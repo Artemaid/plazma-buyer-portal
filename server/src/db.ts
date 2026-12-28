@@ -182,22 +182,20 @@ export function approveOrder(
   database: DatabaseSync,
   number: string,
   actor = 'buyer',
-  requestedStatus?: string,
 ): Order | null {
   const order = database
     .prepare('SELECT processing_status, payment_status FROM orders WHERE number = ?')
     .get(number) as { processing_status: string; payment_status: string } | undefined;
   if (!order) return null;
-  const effectiveStatus =
-    order.payment_status !== 'paid' &&
-    ['matching', 'ready_for_approval', 'partial_paid'].includes(order.processing_status) &&
-    ['ready_for_approval', 'partial_paid'].includes(requestedStatus ?? '')
-      ? (requestedStatus ?? '')
-      : order.processing_status;
-  if (!['ready_for_approval', 'partial_paid'].includes(effectiveStatus)) {
+  const alreadyApproved = database
+    .prepare("SELECT 1 FROM order_events WHERE order_number = ? AND event_key = 'approved' LIMIT 1")
+    .get(number);
+  if (alreadyApproved) throw new Error('ALREADY_APPROVED');
+  if (!['ready_for_approval', 'partial_paid'].includes(order.processing_status)) {
     throw new Error('ORDER_NOT_READY_FOR_APPROVAL');
   }
-  const nextProcessingStatus = order.payment_status === 'paid' ? 'in_delivery' : effectiveStatus;
+  const nextProcessingStatus =
+    order.payment_status === 'paid' ? 'in_delivery' : order.processing_status;
   database
     .prepare('UPDATE orders SET processing_status = ? WHERE number = ?')
     .run(nextProcessingStatus, number);
