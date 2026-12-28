@@ -101,7 +101,7 @@ export function StatusOverview({
             {isPaid
               ? 'Оплата подтверждена'
               : status === 'partial_paid'
-                ? `Оплачено ${matchedCount}/${order.totalCount} · требуется доплата`
+                ? `Оплачено ${order.processedCount}/${order.totalCount} · требуется доплата`
                 : view.paymentLabel}
           </span>
           {status === 'matching' && (

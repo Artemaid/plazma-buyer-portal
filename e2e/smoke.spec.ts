@@ -107,6 +107,7 @@ test('demo approval is local, repeat-safe and keeps modal tab focus', async ({ p
 test('partial payment and mobile first screen stay buyer-facing', async ({ page }) => {
   await page.goto('./?scenario=partial_paid');
   await expect(page.locator('.status-badge')).toContainText('Оплачено 9/10');
+  await expect(page.locator('.next-action__state')).toHaveText('Оплачено 9/10 · требуется доплата');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
