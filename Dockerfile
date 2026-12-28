@@ -13,7 +13,8 @@ ENV NODE_ENV=production \
     PORT=3001 \
     DB_PATH=/data/plazma.sqlite \
     STATIC_ROOT=/app/dist \
-    INVOICE_PATH=/app/server/data/invoice-demo.pdf
+    INVOICE_PATH=/app/server/data/invoice-demo.pdf \
+    SEED_ORDER_PATH=/app/server/data/order.json
 
 RUN groupadd --system app && useradd --system --gid app app && mkdir -p /data && chown -R app:app /app /data
 COPY --from=build /app/dist ./dist

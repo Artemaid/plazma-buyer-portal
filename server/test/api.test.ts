@@ -86,6 +86,12 @@ describe('Plazma REST API', () => {
     expect(await response.json()).toMatchObject({ error: 'ORDER_NOT_FOUND' });
   });
 
+  it('returns a safe 400 for invalid URL encoding', async () => {
+    const response = await fetch(`${baseUrl}/api/orders/%E0%A4%A`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'INVALID_URL' });
+  });
+
   it('supports an explicit CORS allowlist', async () => {
     const previousOrigin = process.env.CORS_ORIGIN;
     process.env.CORS_ORIGIN = 'https://trusted.example';

@@ -1,5 +1,5 @@
 import { Check, Clipboard, Search, Timer } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemSort, OrderItem, ShipmentWaveKey } from '../domain/types';
 import { filterItemsByWave, sortItems } from '../domain/calculations';
 import { copyToClipboard } from '../utils/clipboard';
@@ -44,19 +44,37 @@ function ItemRow({
 }) {
   const [copied, setCopied] = useState(false);
   const [copiedRequest, setCopiedRequest] = useState(false);
+  const copiedTimeoutRef = useRef<number | null>(null);
+  const copiedRequestTimeoutRef = useRef<number | null>(null);
   const pending = item.status === 'pending';
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
+      if (copiedRequestTimeoutRef.current !== null)
+        window.clearTimeout(copiedRequestTimeoutRef.current);
+    };
+  }, []);
   async function copySku() {
     if (!item.supplierSku || !(await copyToClipboard(item.supplierSku))) return;
+    if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
     setCopied(true);
     onCopied(`Артикул ${item.supplierSku}`);
-    window.setTimeout(() => setCopied(false), 1800);
+    copiedTimeoutRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copiedTimeoutRef.current = null;
+    }, 1800);
   }
   async function copyManagerRequest() {
     const request = `Заявка №${orderNumber}: подскажите, пожалуйста, ориентировочный срок подбора по позиции №${item.id} «${item.clientName}» (${item.quantity} ${item.unit}).`;
     if (!(await copyToClipboard(request))) return;
+    if (copiedRequestTimeoutRef.current !== null)
+      window.clearTimeout(copiedRequestTimeoutRef.current);
     setCopiedRequest(true);
     onCopied('Запрос менеджеру');
-    window.setTimeout(() => setCopiedRequest(false), 1800);
+    copiedRequestTimeoutRef.current = window.setTimeout(() => {
+      setCopiedRequest(false);
+      copiedRequestTimeoutRef.current = null;
+    }, 1800);
   }
   return (
     <div

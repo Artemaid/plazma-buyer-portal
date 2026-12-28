@@ -96,6 +96,12 @@ export function createApiServer(
   invoicePath = path.resolve(process.cwd(), 'server/data/invoice-demo.pdf'),
   staticRoot = path.resolve(process.cwd(), 'dist'),
 ) {
+  let invoiceBuffer: Buffer | undefined;
+  function getInvoiceBuffer(): Buffer {
+    invoiceBuffer ??= readFileSync(invoicePath);
+    return invoiceBuffer;
+  }
+
   return createServer(async (request, response) => {
     const corsOrigin = corsOriginFor(request);
     if (corsOrigin) {
@@ -125,7 +131,13 @@ export function createApiServer(
         sendError(response, 404, 'NOT_FOUND', 'Route not found');
         return;
       }
-      const orderNumber = decodeURIComponent(parts[2]);
+      let orderNumber: string;
+      try {
+        orderNumber = decodeURIComponent(parts[2]);
+      } catch {
+        sendError(response, 400, 'INVALID_URL', 'Invalid URL encoding');
+        return;
+      }
       if (request.method === 'GET' && parts.length === 3) {
         const order = getOrder(database, orderNumber);
         if (!order) {
@@ -149,7 +161,7 @@ export function createApiServer(
           sendError(response, 404, 'INVOICE_NOT_FOUND', 'Invoice not found');
           return;
         }
-        const pdf = readFileSync(invoicePath);
+        const pdf = getInvoiceBuffer();
         response.writeHead(200, {
           'Content-Type': 'application/pdf',
           'Content-Length': pdf.byteLength,

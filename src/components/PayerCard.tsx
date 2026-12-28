@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Payer } from '../domain/types';
 import { copyToClipboard } from '../utils/clipboard';
 
@@ -13,11 +13,21 @@ function CopyField({
   onCopied: (label: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const copiedTimeoutRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
+    };
+  }, []);
   async function handleCopy() {
     if (!(await copyToClipboard(value))) return;
+    if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
     setCopied(true);
     onCopied(label);
-    window.setTimeout(() => setCopied(false), 1800);
+    copiedTimeoutRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copiedTimeoutRef.current = null;
+    }, 1800);
   }
   return (
     <div className="copy-field">

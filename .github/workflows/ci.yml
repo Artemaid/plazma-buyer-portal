@@ -42,3 +42,42 @@ jobs:
           PLAYWRIGHT_BASE_PATH: /plazma-buyer-portal/
       - name: Build Docker image
         run: docker build --tag plazma-buyer-portal:${{ github.sha }} .
+      - name: Docker runtime smoke
+        run: |
+          set -euo pipefail
+          container_id=""
+          cleanup() {
+            if [ -n "${container_id:-}" ]; then
+              docker logs "$container_id" || true
+              docker rm -f "$container_id" >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup EXIT
+
+          container_id="$(docker run -d -p 3001:3001 plazma-buyer-portal:${{ github.sha }})"
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3001/health >/tmp/health.json; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Container did not become healthy"
+              exit 1
+            fi
+            sleep 1
+          done
+
+          test "$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/health.json', 'utf8')).status)")" = "ok"
+
+          order_status="$(curl --silent --show-error --output /tmp/order.json --write-out '%{http_code}' http://127.0.0.1:3001/api/orders/853933)"
+          test "$order_status" = "200"
+          test "$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/order.json', 'utf8')).order.number)")" = "853933"
+
+          invoice_status="$(curl --silent --show-error --output /tmp/invoice-demo.pdf --write-out '%{http_code}' http://127.0.0.1:3001/api/orders/853933/invoice)"
+          test "$invoice_status" = "200"
+          invoice_content_type="$(curl --silent --show-error --output /dev/null --write-out '%{content_type}' http://127.0.0.1:3001/api/orders/853933/invoice)"
+          test "$invoice_content_type" = "application/pdf"
+          test "$(head -c 4 /tmp/invoice-demo.pdf)" = "%PDF"
+
+          root_status="$(curl --silent --show-error --output /tmp/index.html --write-out '%{http_code}' http://127.0.0.1:3001/)"
+          test "$root_status" = "200"
+          grep -qi '<html' /tmp/index.html

@@ -1,11 +1,11 @@
-import { Clipboard, ShieldCheck, X } from 'lucide-react';
+import { Clipboard, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import orderData from './data/order.json';
 import { DemoModeBar } from './components/DemoModeBar';
 import { EventTimeline } from './components/EventTimeline';
 import { ItemList } from './components/ItemList';
-import { InvoiceReconciliation } from './components/InvoiceReconciliation';
 import { PayerCard } from './components/PayerCard';
+import { PdfPreviewModal, type PdfPreviewTab } from './components/PdfPreviewModal';
 import { ShipmentSummary } from './components/ShipmentSummary';
 import { StatusMapModal } from './components/StatusMapModal';
 import { StatusOverview } from './components/StatusOverview';
@@ -16,14 +16,12 @@ import type { OrderEvent } from './domain/events';
 import { DEMO_SCENARIOS, itemsForStatus, STATUS_VIEWS } from './domain/statusMachine';
 import type { DemoScenario, Order, ShipmentWaveKey } from './domain/types';
 import { copyToClipboard } from './utils/clipboard';
-import { downloadText } from './utils/csv';
-import { itemsToCsv } from './utils/csv';
+import { downloadText, itemsToCsv } from './utils/csv';
 import { formatRubles } from './utils/format';
 import { buildExecutiveBrief } from './utils/executiveBrief';
 import { openInvoiceV2PrintWindow } from './utils/invoiceV2';
 
 const staticOrder = orderData as Order;
-type PreviewTab = 'pdf' | 'reconciliation';
 
 const SHIPMENT_WAVES: ShipmentWaveKey[] = ['all', '2-3', '5-7', 'pending'];
 
@@ -52,13 +50,25 @@ function App() {
   const [apiMode, setApiMode] = useState<ApiMode>('Static JSON');
   const [serverEvents, setServerEvents] = useState<OrderEvent[]>([]);
   const [localEvents, setLocalEvents] = useState<OrderEvent[]>([]);
-  const [previewTab, setPreviewTab] = useState<PreviewTab>('pdf');
+  const [previewTab, setPreviewTab] = useState<PdfPreviewTab>('pdf');
   const pendingRef = useRef<HTMLDivElement | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
+  const highlightTimeoutRef = useRef<number | null>(null);
+  const orderCopiedTimeoutRef = useRef<number | null>(null);
   const currentView = STATUS_VIEWS[status];
   const items = useMemo(() => itemsForStatus(order, status), [order, status]);
   const totalKopecks = sumMatchedKopecks(items);
   const matchedCount = countMatched(items);
   const waves = buildShipmentWaves(items);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current !== null) window.clearTimeout(toastTimeoutRef.current);
+      if (highlightTimeoutRef.current !== null) window.clearTimeout(highlightTimeoutRef.current);
+      if (orderCopiedTimeoutRef.current !== null)
+        window.clearTimeout(orderCopiedTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,8 +136,12 @@ function App() {
   }, []);
 
   function announce(message: string) {
+    if (toastTimeoutRef.current !== null) window.clearTimeout(toastTimeoutRef.current);
     setToast(message);
-    window.setTimeout(() => setToast(''), 2200);
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToast('');
+      toastTimeoutRef.current = null;
+    }, 2200);
   }
   function handleStatusChange(nextStatus: DemoScenario) {
     setStatus(nextStatus);
@@ -136,8 +150,12 @@ function App() {
   }
   function scrollToPending() {
     pendingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (highlightTimeoutRef.current !== null) window.clearTimeout(highlightTimeoutRef.current);
     setHighlightPending(true);
-    window.setTimeout(() => setHighlightPending(false), 1800);
+    highlightTimeoutRef.current = window.setTimeout(() => {
+      setHighlightPending(false);
+      highlightTimeoutRef.current = null;
+    }, 1800);
   }
   function reset() {
     handleStatusChange('matching');
@@ -165,9 +183,13 @@ function App() {
   }
   async function copyOrderNumber() {
     if (!(await copyToClipboard(order.number))) return;
+    if (orderCopiedTimeoutRef.current !== null) window.clearTimeout(orderCopiedTimeoutRef.current);
     setOrderCopied(true);
     announce('Скопировано: номер заявки');
-    window.setTimeout(() => setOrderCopied(false), 1800);
+    orderCopiedTimeoutRef.current = window.setTimeout(() => {
+      setOrderCopied(false);
+      orderCopiedTimeoutRef.current = null;
+    }, 1800);
   }
   async function approveMatching() {
     const apiEvent = await approveLiveOrder(order.number, status);
@@ -312,87 +334,30 @@ function App() {
         <span>Все суммы в интерфейсе считаются в целых копейках</span>
       </footer>
       <StatusMapModal open={mapOpen} onClose={() => setMapOpen(false)} activeStatus={status} />
-      {previewOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={() => setPreviewOpen(false)}
-        >
-          <div
-            className="pdf-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Предпросмотр PDF-счёта"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="modal__head">
-              <div>
-                <div className="eyebrow">Предпросмотр</div>
-                <h2>Счёт {order.invoice.number}</h2>
-              </div>
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="Закрыть"
-                onClick={() => setPreviewOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="invoice-tabs" role="tablist" aria-label="Содержимое окна счёта">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewTab === 'pdf'}
-                className={previewTab === 'pdf' ? 'is-active' : ''}
-                onClick={() => setPreviewTab('pdf')}
-              >
-                PDF-счёт
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewTab === 'reconciliation'}
-                className={previewTab === 'reconciliation' ? 'is-active' : ''}
-                onClick={() => setPreviewTab('reconciliation')}
-              >
-                Сверка счёта vs спецификация
-              </button>
-            </div>
-            {previewTab === 'pdf' ? (
-              <iframe
-                title="Предпросмотр учебного PDF-счёта"
-                src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
-              />
-            ) : (
-              <InvoiceReconciliation
-                invoice={order.invoice}
-                pdfItems={staticOrder.items.filter((item) => item.status === 'matched')}
-                currentItems={items}
-                pdfTotalKopecks={staticOrder.totalKopecks}
-                currentTotalKopecks={totalKopecks}
-                v2Variant={
-                  status === 'partial_paid' || status === 'ready_for_approval' ? status : undefined
-                }
-                onOpenV2={() => {
-                  const opened = openInvoiceV2PrintWindow({
-                    order,
-                    currentItems: items,
-                    pdfTotalKopecks: staticOrder.totalKopecks,
-                    variant: status === 'partial_paid' ? 'partial_paid' : 'ready_for_approval',
-                    originalInvoiceHref: `${import.meta.env.BASE_URL}invoice-demo.pdf`,
-                  });
-                  announce(
-                    opened
-                      ? 'Учебный счёт v2 открыт'
-                      : 'Разрешите всплывающие окна, чтобы открыть счёт v2',
-                  );
-                }}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      <PdfPreviewModal
+        open={previewOpen}
+        order={order}
+        staticOrder={staticOrder}
+        items={items}
+        currentTotalKopecks={totalKopecks}
+        status={status}
+        previewTab={previewTab}
+        onTabChange={setPreviewTab}
+        onClose={() => setPreviewOpen(false)}
+        onOpenV2={() => {
+          const opened = openInvoiceV2PrintWindow({
+            order,
+            pdfItems: staticOrder.items.filter((item) => item.status === 'matched'),
+            currentItems: items,
+            pdfTotalKopecks: staticOrder.totalKopecks,
+            variant: status === 'partial_paid' ? 'partial_paid' : 'ready_for_approval',
+            originalInvoiceHref: `${import.meta.env.BASE_URL}invoice-demo.pdf`,
+          });
+          announce(
+            opened ? 'Учебный счёт v2 открыт' : 'Разрешите всплывающие окна, чтобы открыть счёт v2',
+          );
+        }}
+      />
       {toast && (
         <div className="toast" role="status" aria-live="polite">
           {toast}

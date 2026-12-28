@@ -8,6 +8,7 @@ services:
       DB_PATH: /data/plazma.sqlite
       STATIC_ROOT: /app/dist
       INVOICE_PATH: /app/server/data/invoice-demo.pdf
+      SEED_ORDER_PATH: /app/server/data/order.json
       CORS_ORIGIN: '${CORS_ORIGIN:-*}'
     volumes:
       - plazma-data:/data

@@ -8,7 +8,10 @@ const database = openDatabase(
   process.env.DB_PATH ?? path.resolve(process.cwd(), 'server/data/plazma.sqlite'),
 );
 const orderData = JSON.parse(
-  readFileSync(path.resolve(process.cwd(), 'src/data/order.json'), 'utf8'),
+  readFileSync(
+    process.env.SEED_ORDER_PATH ?? path.resolve(process.cwd(), 'server/data/order.json'),
+    'utf8',
+  ),
 ) as Order;
 seedDatabase(database, orderData);
 const invoicePath =

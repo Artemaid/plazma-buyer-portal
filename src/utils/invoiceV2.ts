@@ -5,6 +5,7 @@ export type InvoiceV2Variant = 'ready_for_approval' | 'partial_paid';
 
 interface InvoiceV2PrintData {
   order: Order;
+  pdfItems: OrderItem[];
   currentItems: OrderItem[];
   pdfTotalKopecks: number;
   variant: InvoiceV2Variant;
@@ -34,6 +35,7 @@ function itemRow(item: OrderItem): string {
 
 export function buildInvoiceV2Html({
   order,
+  pdfItems,
   currentItems,
   pdfTotalKopecks,
   variant,
@@ -42,9 +44,9 @@ export function buildInvoiceV2Html({
   const totalKopecks = currentItems.reduce((sum, item) => sum + (item.lineTotalKopecks ?? 0), 0);
   const dueKopecks = Math.max(totalKopecks - pdfTotalKopecks, 0);
   const isSurcharge = variant === 'partial_paid';
-  const rows = (isSurcharge ? currentItems.filter((item) => item.id === 10) : currentItems)
-    .map(itemRow)
-    .join('');
+  const pdfItemIds = new Set(pdfItems.map((item) => item.id));
+  const newItems = currentItems.filter((item) => !pdfItemIds.has(item.id));
+  const rows = (isSurcharge ? newItems : currentItems).map(itemRow).join('');
   const title = isSurcharge ? 'Счёт v2 · доплата' : 'Счёт v2 · полный перевыставленный';
   const documentNumber = `DEMO-${order.number}-v2`;
   const summary = isSurcharge
@@ -53,7 +55,7 @@ export function buildInvoiceV2Html({
         <div><span>Оплаченный счёт v1</span><strong>${formatRubles(pdfTotalKopecks)}</strong></div>
         <div><span>Доплата по счёту v2</span><strong>${formatRubles(dueKopecks)}</strong></div>
       </div>
-      <p class="note">Счёт v2 выставлен только на новую позицию №10. <a href="${escapeHtml(originalInvoiceHref)}" target="_blank" rel="noopener">Оплаченный счёт v1 ${escapeHtml(order.invoice.number)}</a> на ${formatRubles(pdfTotalKopecks)} сохраняется без изменений.</p>`
+      <p class="note">Счёт v2 выставлен на ${newItems.length === 1 ? 'новую позицию' : 'новые позиции'} после оплаты. <a href="${escapeHtml(originalInvoiceHref)}" target="_blank" rel="noopener">Оплаченный счёт v1 ${escapeHtml(order.invoice.number)}</a> на ${formatRubles(pdfTotalKopecks)} сохраняется без изменений.</p>`
     : `
       <div class="summary-grid">
         <div><span>Счёт v1</span><strong>${formatRubles(pdfTotalKopecks)}</strong></div>

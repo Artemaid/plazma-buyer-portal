@@ -16,6 +16,11 @@ function amount(value: number | null): string {
   return value === null ? 'Не входит' : formatRubles(value);
 }
 
+function differenceAmount(value: number): string {
+  if (value === 0) return '0,00 ₽';
+  return value > 0 ? `+${formatRubles(value)}` : `-${formatRubles(Math.abs(value))}`;
+}
+
 export function InvoiceReconciliation({
   invoice,
   pdfItems,
@@ -31,7 +36,9 @@ export function InvoiceReconciliation({
   const differenceLabel =
     totalDifference === 0
       ? 'Сверено · расхождение 0,00 ₽'
-      : `+${addedCount} ${addedCount === 1 ? 'позиция' : 'позиции'} / +${formatRubles(totalDifference)} → нужен счёт v2`;
+      : `${
+          addedCount > 0 ? `+${addedCount} ${addedCount === 1 ? 'позиция' : 'позиции'} / ` : ''
+        }${differenceAmount(totalDifference)} → нужен счёт v2`;
 
   return (
     <div className="reconciliation-panel">
@@ -86,8 +93,8 @@ export function InvoiceReconciliation({
                   <td className="tabular-nums">
                     {currentAmount === null ? 'Ожидает подбора' : formatRubles(currentAmount)}
                   </td>
-                  <td className={`tabular-nums ${difference > 0 ? 'is-different' : ''}`}>
-                    {difference === 0 ? '0,00 ₽' : `+${formatRubles(difference)}`}
+                  <td className={`tabular-nums ${difference !== 0 ? 'is-different' : ''}`}>
+                    {differenceAmount(difference)}
                   </td>
                 </tr>
               );
