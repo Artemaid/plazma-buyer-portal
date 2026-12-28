@@ -1769,8 +1769,12 @@ h2 {
   }
   .workspace-main {
     flex: 0 0 100%;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     width: 100%;
+  }
+  .surface-card {
+    min-width: 0;
   }
   .workspace-rail {
     display: contents;
