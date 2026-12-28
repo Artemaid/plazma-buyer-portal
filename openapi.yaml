@@ -91,12 +91,12 @@ paths:
                   event: { $ref: '#/components/schemas/OrderEvent' }
         '404': { $ref: '#/components/responses/NotFound' }
         '400':
-          description: Invalid URL encoding or JSON body
+          description: Invalid URL encoding (`INVALID_URL`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Invalid status transition or repeated approval
+          description: Invalid status transition (`ORDER_NOT_READY_FOR_APPROVAL`) or repeated approval (`ALREADY_APPROVED`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

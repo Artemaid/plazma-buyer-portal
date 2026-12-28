@@ -121,6 +121,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!demoPreviewMode) return;
     const params = new URLSearchParams();
     if (status !== 'matching') params.set('scenario', status);
     if (activeWave !== 'all') params.set('wave', activeWave);
@@ -128,7 +129,7 @@ function App() {
     const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (nextUrl !== currentUrl) window.history.replaceState(null, '', nextUrl);
-  }, [activeWave, status]);
+  }, [activeWave, demoPreviewMode, status]);
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
