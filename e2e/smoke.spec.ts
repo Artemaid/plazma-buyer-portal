@@ -121,7 +121,26 @@ test('partial payment and mobile first screen stay buyer-facing', async ({ page 
     .boundingBox();
   expect(downloadBox).not.toBeNull();
   expect(downloadBox!.y + downloadBox!.height).toBeLessThanOrEqual(844);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
-    false,
-  );
+  const overflow = await page.evaluate(() => {
+    const offenders = Array.from(document.querySelectorAll<HTMLElement>('*'))
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          className: element.className,
+          left: rect.left,
+          right: rect.right,
+          width: rect.width,
+        };
+      })
+      .filter((element) => element.left < -0.5 || element.right > window.innerWidth + 0.5)
+      .slice(0, 12);
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      offenders,
+    };
+  });
+  console.log('mobile overflow metrics', JSON.stringify(overflow));
+  expect(overflow.scrollWidth > overflow.innerWidth).toBe(false);
 });
