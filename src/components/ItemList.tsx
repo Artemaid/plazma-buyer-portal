@@ -181,6 +181,11 @@ export function ItemList({
     });
     return sortItems(filtered, sort);
   }, [activeWave, filter, items, query, sort]);
+  const filters: Filter[] = ['all', 'matched', 'pending'];
+  function moveFilter(current: Filter, direction: -1 | 1) {
+    const index = filters.indexOf(current);
+    setFilter(filters[(index + direction + filters.length) % filters.length]);
+  }
   return (
     <section className="surface-card items-card" aria-labelledby="items-title">
       <div className="section-heading section-heading--items">
@@ -219,14 +224,22 @@ export function ItemList({
         </div>
       </div>
       <div className="filter-tabs" role="tablist" aria-label="Фильтр позиций">
-        {(['all', 'matched', 'pending'] as Filter[]).map((value) => (
+        {filters.map((value) => (
           <button
             key={value}
             type="button"
             role="tab"
+            id={`items-filter-${value}`}
+            aria-controls={`items-panel-${value}`}
             aria-selected={filter === value}
             className={filter === value ? 'is-active' : ''}
             onClick={() => setFilter(value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                moveFilter(value, event.key === 'ArrowLeft' ? -1 : 1);
+              }
+            }}
           >
             {value === 'all' ? 'Все' : value === 'matched' ? 'Подобраны' : 'Ожидают подбора'}{' '}
             <span>{counts[value]}</span>
@@ -252,7 +265,13 @@ export function ItemList({
         <span>Стоимость</span>
         <span>Отгрузка</span>
       </div>
-      <div className="items-list">
+      <div
+        className="items-list"
+        role="tabpanel"
+        id={`items-panel-${filter}`}
+        aria-labelledby={`items-filter-${filter}`}
+        tabIndex={0}
+      >
         {visibleItems.length ? (
           visibleItems.map((item) => (
             <ItemRow

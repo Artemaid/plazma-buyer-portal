@@ -107,6 +107,17 @@ describe('CSV export', () => {
     expect(csv).toContain('Ожидает подбора');
     expect(csv).toContain('На оценке');
     expect(csv.split('\r\n')).toHaveLength(11);
+    expect(csv).toContain('16304,00');
+    expect(csv).toContain(';');
+  });
+  it('escapes spreadsheet formulas, separators and line breaks', () => {
+    const csv = itemsToCsv([
+      {
+        ...order.items[0],
+        clientName: '=HYPERLINK("https://example.com";"open")\nnext',
+      },
+    ]);
+    expect(csv).toContain('\'=HYPERLINK(""https://example.com"";""open"")\nnext');
   });
 });
 

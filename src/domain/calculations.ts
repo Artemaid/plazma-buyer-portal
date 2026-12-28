@@ -22,7 +22,7 @@ export function pluralizePositions(count: number): string {
 }
 export function shipmentWaveKey(item: OrderItem): Exclude<ShipmentWaveKey, 'all'> {
   if (item.status === 'pending' || !item.shippingEta) return 'pending';
-  return item.shippingWave ?? (item.shippingEta.startsWith('2-3') ? '2-3' : '5-7');
+  return item.shippingWave ?? 'pending';
 }
 export function filterItemsByWave(items: OrderItem[], wave: ShipmentWaveKey): OrderItem[] {
   return wave === 'all' ? items : items.filter((item) => shipmentWaveKey(item) === wave);

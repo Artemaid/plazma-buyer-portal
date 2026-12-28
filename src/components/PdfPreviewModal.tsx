@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { DemoScenario, Order, OrderItem } from '../domain/types';
 import { InvoiceReconciliation } from './InvoiceReconciliation';
 
@@ -29,6 +30,42 @@ export function PdfPreviewModal({
   onClose,
   onOpenV2,
 }: PdfPreviewModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
+  }, [onClose, open]);
   if (!open) return null;
 
   return (
@@ -38,6 +75,7 @@ export function PdfPreviewModal({
         role="dialog"
         aria-modal="true"
         aria-label="Предпросмотр PDF-счёта"
+        ref={dialogRef}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="modal__head">
@@ -45,7 +83,13 @@ export function PdfPreviewModal({
             <div className="eyebrow">Предпросмотр</div>
             <h2>Счёт {order.invoice.number}</h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Закрыть" onClick={onClose}>
+          <button
+            ref={closeButtonRef}
+            className="icon-button"
+            type="button"
+            aria-label="Закрыть"
+            onClick={onClose}
+          >
             <X size={18} />
           </button>
         </div>
@@ -53,39 +97,69 @@ export function PdfPreviewModal({
           <button
             type="button"
             role="tab"
+            id="pdf-preview-tab-pdf"
+            aria-controls="pdf-preview-panel"
             aria-selected={previewTab === 'pdf'}
             className={previewTab === 'pdf' ? 'is-active' : ''}
             onClick={() => onTabChange('pdf')}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                onTabChange('reconciliation');
+              }
+            }}
           >
             PDF-счёт
           </button>
           <button
             type="button"
             role="tab"
+            id="pdf-preview-tab-reconciliation"
+            aria-controls="pdf-preview-panel"
             aria-selected={previewTab === 'reconciliation'}
             className={previewTab === 'reconciliation' ? 'is-active' : ''}
             onClick={() => onTabChange('reconciliation')}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                onTabChange('pdf');
+              }
+            }}
           >
             Сверка счёта vs спецификация
           </button>
         </div>
         {previewTab === 'pdf' ? (
-          <iframe
-            title="Предпросмотр учебного PDF-счёта"
-            src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
-          />
+          <div
+            role="tabpanel"
+            id="pdf-preview-panel"
+            aria-labelledby="pdf-preview-tab-pdf"
+            tabIndex={0}
+          >
+            <iframe
+              title="Предпросмотр учебного PDF-счёта"
+              src={`${import.meta.env.BASE_URL}invoice-demo.pdf`}
+            />
+          </div>
         ) : (
-          <InvoiceReconciliation
-            invoice={order.invoice}
-            pdfItems={staticOrder.items.filter((item) => item.status === 'matched')}
-            currentItems={items}
-            pdfTotalKopecks={staticOrder.totalKopecks}
-            currentTotalKopecks={currentTotalKopecks}
-            v2Variant={
-              status === 'partial_paid' || status === 'ready_for_approval' ? status : undefined
-            }
-            onOpenV2={onOpenV2}
-          />
+          <div
+            role="tabpanel"
+            id="pdf-preview-panel"
+            aria-labelledby="pdf-preview-tab-reconciliation"
+            tabIndex={0}
+          >
+            <InvoiceReconciliation
+              invoice={order.invoice}
+              pdfItems={staticOrder.items.filter((item) => item.status === 'matched')}
+              currentItems={items}
+              pdfTotalKopecks={staticOrder.totalKopecks}
+              currentTotalKopecks={currentTotalKopecks}
+              v2Variant={
+                status === 'partial_paid' || status === 'ready_for_approval' ? status : undefined
+              }
+              onOpenV2={onOpenV2}
+            />
+          </div>
         )}
       </div>
     </div>

@@ -68,7 +68,8 @@ export function SummaryPanel({
           <AlertCircle size={16} aria-hidden="true" />
           <span>
             <b>
-              {pendingCount} {pluralizePositions(pendingCount)} ожидают подбора
+              {pendingCount} {pluralizePositions(pendingCount)}{' '}
+              {pendingCount === 1 ? 'ожидает' : 'ожидают'} подбора
             </b>
             <small>Итог изменится после оценки</small>
           </span>

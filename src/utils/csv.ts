@@ -7,15 +7,20 @@ const headers = [
   'Артикул',
   'Количество',
   'Единица',
-  'Цена за единицу, коп.',
-  'Сумма, коп.',
+  'Цена за единицу, руб.',
+  'Сумма, руб.',
   'Срок отгрузки',
   'Статус',
 ];
 
 function escapeCsv(value: string | number): string {
   const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const safeText = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
+  return /[";\r\n]/.test(safeText) ? `"${safeText.replaceAll('"', '""')}"` : safeText;
+}
+
+function formatCsvRubles(kopecks: number): string {
+  return (kopecks / 100).toFixed(2).replace('.', ',');
 }
 
 export function itemsToCsv(items: OrderItem[]): string {
@@ -27,15 +32,15 @@ export function itemsToCsv(items: OrderItem[]): string {
       item.supplierSku ?? 'На оценке',
       item.quantity,
       item.unit,
-      item.unitPriceKopecks ?? 'На оценке',
-      item.lineTotalKopecks ?? 'На оценке',
+      item.unitPriceKopecks === null ? 'На оценке' : formatCsvRubles(item.unitPriceKopecks),
+      item.lineTotalKopecks === null ? 'На оценке' : formatCsvRubles(item.lineTotalKopecks),
       item.shippingEta ?? 'Уточняется после подбора',
       item.status === 'matched' ? 'Подобрано' : 'Ожидает подбора',
     ]
       .map(escapeCsv)
-      .join(','),
+      .join(';'),
   );
-  return `\uFEFF${[headers.join(','), ...rows].join('\r\n')}`;
+  return `\uFEFF${[headers.join(';'), ...rows].join('\r\n')}`;
 }
 
 export function downloadText(content: string, filename: string, type: string): void {

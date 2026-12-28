@@ -87,14 +87,7 @@ npm run test:e2e
 
 Для CI добавлен отдельный workflow. Он проверяет форматирование, тесты фронтенда и API, обе сборки и Docker-образ. Workflow GitHub Pages по-прежнему публикует только `main`.
 
-Для публикации на GitHub Pages нужен Node.js 22+ и авторизованный GitHub CLI.
-
-```bash
-gh repo create Artemaid/plazma-buyer-portal --public --source . --remote origin --push
-gh workflow run deploy.yml
-```
-
-Деплой запускается также автоматически на каждый push в `main`. Vite использует `/plazma-buyer-portal/` в GitHub Actions, а локально оставляет `/`. PDF лежит в `public/invoice-demo.pdf`, поэтому после публикации доступен по адресу `https://artemaid.github.io/plazma-buyer-portal/invoice-demo.pdf`.
+Деплой запускается автоматически на каждый push в `main`. Vite использует `/plazma-buyer-portal/` в GitHub Actions, а локально оставляет `/`. PDF лежит в `public/invoice-demo.pdf`, поэтому после публикации доступен по адресу `https://artemaid.github.io/plazma-buyer-portal/invoice-demo.pdf`.
 
 ## Почему такой стек
 
@@ -141,6 +134,9 @@ flowchart TB
 - Сервер ищет заказ по номеру из разрешённого контекста и не принимает произвольный `order_id`, что снижает риск IDOR.
 - SQL-запросы параметризованы через `node:sqlite` prepared statements.
 - Переход согласования проверяется сервером. Неподходящее состояние получает `409`.
+- Сервер не принимает статус из тела запроса. Повторное согласование получает `409 ALREADY_APPROVED`, событие не дублируется.
+- Ошибки сервера наружу возвращаются как `500 INTERNAL_ERROR`, детали остаются в логах.
+- CSV использует русскую схему `;` и запятую в рублёвых значениях, а значения с формулами Excel экранируются префиксом `'`.
 - Runtime Docker работает от non-root пользователя и имеет `HEALTHCHECK`.
 - Учебный сервер по умолчанию отвечает с `Access-Control-Allow-Origin: *`. В production задаётся `CORS_ORIGIN` с явным allowlist доверенных доменов.
 - Секреты и реальные реквизиты в репозитории отсутствуют. Все данные и PDF помечены как учебные.

@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { DemoScenario, Order } from '../domain/types';
 import { itemsForStatus, STATUS_ORDER, STATUS_VIEWS } from '../domain/statusMachine';
 import { sumMatchedKopecks } from '../domain/calculations';
@@ -15,6 +16,42 @@ export function StatusMapModal({
   activeStatus: DemoScenario;
   order: Order;
 }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
+  }, [onClose, open]);
   if (!open) return null;
   const fullTotal = sumMatchedKopecks(itemsForStatus(order, 'ready_for_approval'));
   return (
@@ -24,6 +61,7 @@ export function StatusMapModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="map-title"
+        ref={dialogRef}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="modal__head">
@@ -31,7 +69,13 @@ export function StatusMapModal({
             <div className="eyebrow">Для проверяющего</div>
             <h2 id="map-title">Схема статусов и переходов</h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Закрыть" onClick={onClose}>
+          <button
+            ref={closeButtonRef}
+            className="icon-button"
+            type="button"
+            aria-label="Закрыть"
+            onClick={onClose}
+          >
             <X size={18} />
           </button>
         </div>
