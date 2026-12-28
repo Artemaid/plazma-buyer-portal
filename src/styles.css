@@ -1764,8 +1764,12 @@ h2 {
     align-items: stretch;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    width: 100%;
   }
   .workspace-main {
+    flex: 0 0 100%;
+    min-width: 0;
     width: 100%;
   }
   .workspace-rail {
