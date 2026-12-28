@@ -1761,8 +1761,12 @@ h2 {
     flex-direction: column;
   }
   .workspace-grid {
+    align-items: stretch;
     display: flex;
     flex-direction: column;
+  }
+  .workspace-main {
+    width: 100%;
   }
   .workspace-rail {
     display: contents;
