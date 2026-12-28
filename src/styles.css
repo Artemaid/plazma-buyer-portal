@@ -1728,6 +1728,7 @@ h2 {
     flex: 1 1 0;
   }
   .status-steps {
+    display: none;
     gap: 3px;
   }
   .status-steps button {

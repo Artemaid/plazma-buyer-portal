@@ -110,8 +110,12 @@ test('partial payment and mobile first screen stay buyer-facing', async ({ page 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
-  await expect(page.locator('.summary-total')).toContainText('131');
+  const total = page.locator('.summary-total');
+  await expect(total).toContainText('131');
   await expect(page.getByRole('link', { name: 'Скачать предварительный счёт' })).toBeVisible();
+  const totalBox = await total.boundingBox();
+  expect(totalBox).not.toBeNull();
+  expect(totalBox!.y + totalBox!.height).toBeLessThanOrEqual(844);
   const downloadBox = await page
     .getByRole('link', { name: 'Скачать предварительный счёт' })
     .boundingBox();
