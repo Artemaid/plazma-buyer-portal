@@ -37,8 +37,11 @@ jobs:
         run: npm run build
       - name: Build Docker image
         run: docker build --tag plazma-buyer-portal:${{ github.sha }} .
-      - name: Copy interactive lesson
-        run: mkdir -p dist/lessons/around-the-world-at-midnight && cp lessons/around-the-world-at-midnight/index.html dist/lessons/around-the-world-at-midnight/index.html
+      - name: Copy interactive lesson and assets
+        run: |
+          mkdir -p dist/lessons/around-the-world-at-midnight
+          cp lessons/around-the-world-at-midnight/index.html dist/lessons/around-the-world-at-midnight/index.html
+          cp -R assets dist/assets
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
