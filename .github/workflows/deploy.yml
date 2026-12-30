@@ -41,7 +41,8 @@ jobs:
         run: |
           mkdir -p dist/lessons/around-the-world-at-midnight
           cp lessons/around-the-world-at-midnight/index.html dist/lessons/around-the-world-at-midnight/index.html
-          cp -R assets dist/assets
+          mkdir -p dist/assets
+          cp -R assets/* dist/assets/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
